@@ -739,7 +739,7 @@ class FreeWebNovelScraper(NovelScraper):
         """Generate chapter list (sequential URLs)"""
         # FreeWebNovel uses sequential chapters, we need to find the max
         # Try to get from the novel page
-        url = f"{self.BASE_URL}/{novel_slug}.html"
+        url = f"{self.BASE_URL}/novel/{novel_slug}"
         try:
             response = self.scraper.get(url, timeout=30)
             if response.status_code == 200:
@@ -753,7 +753,7 @@ class FreeWebNovelScraper(NovelScraper):
                         max_chapter = max(max_chapter, int(match.group(1)))
 
                 if max_chapter > 0:
-                    return [{'num': i, 'url': f"{self.BASE_URL}/{novel_slug}/chapter-{i}.html",
+                    return [{'num': i, 'url': f"{self.BASE_URL}/novel/{novel_slug}/chapter-{i}",
                              'title': f"Chapter {i}"} for i in range(1, max_chapter + 1)]
         except Exception:
             pass
@@ -818,13 +818,17 @@ class NovelBinScraper(NovelScraper):
                 chapters = []
                 for link in links:
                     href = link.get('href', '')
-                    text = link.get_text(strip=True)
+                    # novelbin moved the chapter label from the link text into the
+                    # title attribute; fall back to text, then to the href slug.
+                    text = link.get_text(strip=True) or link.get('title', '').strip()
                     match = re.search(r'Chapter\s+(\d+)', text, re.IGNORECASE)
+                    if not match:
+                        match = re.search(r'/chapter-(\d+)', href, re.IGNORECASE)
                     if match:
                         chapters.append({
                             'num': int(match.group(1)),
                             'url': href,
-                            'title': text
+                            'title': text or f"Chapter {match.group(1)}"
                         })
 
                 chapters.sort(key=lambda x: x['num'])
@@ -1063,12 +1067,89 @@ class WebNovelScraper(NovelScraper):
         return 'ongoing'
 
 
+class WuxiaWorldScraper(NovelScraper):
+    """Scraper for wuxiaworld.com (server-rendered Next.js).
+
+    Paid chapters render as short "(Teaser)" previews; those return (None, None).
+    """
+
+    SITE = 'wuxiaworld.com'
+    BASE_URL = 'https://www.wuxiaworld.com'
+
+    def get_chapter_list(self, novel_slug):
+        try:
+            response = self.scraper.get(f"{self.BASE_URL}/novel/{novel_slug}", timeout=30)
+            response.raise_for_status()
+        except Exception as e:
+            print(f"Error fetching chapter list: {e}")
+            return []
+
+        # Chapter slugs follow "<prefix>-chapter-N"; the novel page exposes the latest one
+        m = re.search(r'"latestChapter":\{[^}]*?"slug":"([^"]+?)-chapter-(\d+)"', response.text)
+        if not m:
+            return []
+        prefix, latest = m.group(1), int(m.group(2))
+        url_for = lambda n: f"{self.BASE_URL}/novel/{novel_slug}/{prefix}-chapter-{n}"
+
+        # Free chapters form a prefix; binary-search the last free one so sync
+        # doesn't try (and fail) every paid teaser on each run
+        def is_free(n):
+            try:
+                r = self.scraper.get(url_for(n), timeout=30)
+                h = BeautifulSoup(r.text, 'html.parser').select_one('h4, h1')
+                return r.ok and h is not None and 'teaser' not in h.get_text().lower()
+            except Exception:
+                return False
+
+        if not is_free(latest):
+            lo, hi = 0, latest
+            while hi - lo > 1:
+                mid = (lo + hi) // 2
+                if is_free(mid):
+                    lo = mid
+                else:
+                    hi = mid
+            latest = lo
+        return [
+            {'num': n, 'url': url_for(n), 'title': f"Chapter {n}"}
+            for n in range(1, latest + 1)
+        ]
+
+    def scrape_chapter_by_url(self, url, retries=None):
+        retries = retries or self.config.max_retries
+        for attempt in range(retries):
+            try:
+                response = self.scraper.get(url, timeout=30)
+                response.raise_for_status()
+                soup = BeautifulSoup(response.text, 'html.parser')
+
+                title_elem = soup.select_one('h4, h1')
+                title = title_elem.get_text(strip=True) if title_elem else 'Chapter'
+                if 'teaser' in title.lower():
+                    return None, None  # paid chapter
+
+                body = soup.select_one('.chapter-content')
+                if not body:
+                    raise ValueError("No content found")
+                for btn in body.select('span[aria-hidden="true"]'):
+                    btn.decompose()  # inline comment-count badges
+                paragraphs = [p.get_text(strip=True) for p in body.find_all('p')]
+                content = '\n\n'.join(p for p in paragraphs if p)
+                if len(content) > 50:
+                    return title, content
+            except Exception:
+                if attempt < retries - 1:
+                    time.sleep(3)
+        return None, None
+
+
 # Scraper registry
 SCRAPERS = {
     'lightnovelstranslations.com': LightNovelTranslationsScraper,
     'freewebnovel.com': FreeWebNovelScraper,
     'novelbin.com': NovelBinScraper,
     'webnovel.com': WebNovelScraper,
+    'wuxiaworld.com': WuxiaWorldScraper,
 }
 
 
@@ -1094,9 +1175,13 @@ def extract_slug_from_url(url, site):
     elif 'novelbin.com' in site:
         match = re.search(r'/b/([^/]+)', url)
         return match.group(1) if match else None
+    elif 'wuxiaworld.com' in site:
+        match = re.search(r'/novel/([^/?]+)', url)
+        return match.group(1) if match else None
     elif 'webnovel.com' in site:
-        # URL: https://www.webnovel.com/book/title_BOOKID
-        match = re.search(r'_(\d+)(?:/|$)', url)
+        # URL: https://www.webnovel.com/book/title_BOOKID[/chapter...]
+        # Use the full book path (title_BOOKID) so catalog URLs resolve correctly
+        match = re.search(r'/book/([^/?]+)', url)
         return match.group(1) if match else None
     return None
 
@@ -1191,16 +1276,24 @@ class NovelManager:
             new_count = max(0, latest_available - latest_local)
             status = scraper.get_novel_status(novel['slug'])
 
+            # An empty chapter list means the fetch failed (dead domain, changed URL
+            # scheme, soft 404). Without this it subtracts to new_count == 0 and reads
+            # as "up to date", so a broken scraper looks like a novel with no updates.
+            fetch_failed = not chapters
+
             result = {
                 'name': novel['name'],
                 'local': latest_local,
                 'available': latest_available,
                 'new': new_count,
                 'status': status,
+                'error': fetch_failed,
             }
             results.append(result)
 
-            if new_count > 0:
+            if fetch_failed:
+                print(f"FETCH FAILED (have {latest_local} local, site returned no chapters)")
+            elif new_count > 0:
                 print(f"{latest_local} local, {latest_available} available (+{new_count} new) [{status}]")
             else:
                 print(f"up to date ({latest_local}) [{status}]")

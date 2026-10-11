@@ -9,6 +9,9 @@ TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 
 [ -f "$SCRIPT_DIR/.env.local" ] && source "$SCRIPT_DIR/.env.local"
 
+# Unbuffered so per-chapter/post progress lands in the outfiles live
+export PYTHONUNBUFFERED=1
+
 BOLD='\033[1m'
 DIM='\033[2m'
 GREEN='\033[32m'
@@ -35,10 +38,7 @@ print('SYNC_NOVELS='    + b('novels',    True))
 print('SYNC_BLOGS='     + b('blogs',     True))
 print('SYNC_MEDIUM='    + b('medium',    True))
 print('SYNC_RAINDROP='  + b('raindrop',  True))
-print('SYNC_DOCS='      + b('docs',      True))
 print('SYNC_SNOWFLAKE=' + b('snowflake', False))
-sites = cfg.get('doc_sites', ['databricks', 'claude-code'])
-print('DOC_SITES=\"' + ' '.join(sites) + '\"')
 " 2>/dev/null)"
 
 log "=== Pipeline started ==="
@@ -47,17 +47,18 @@ print ""
 
 # Temp files (one per pipeline + manifest of enabled ones)
 NOVELS_OUT=$(mktemp)   BLOGS_OUT=$(mktemp)   MEDIUM_OUT=$(mktemp)
-RAINDROP_OUT=$(mktemp) DOCS_OUT=$(mktemp)    SNOWFLAKE_OUT=$(mktemp)
+RAINDROP_OUT=$(mktemp) SNOWFLAKE_OUT=$(mktemp)
 MANIFEST=$(mktemp)   # "Label:outfile" lines written only for enabled pipelines
 
 # --- Helpers ---
 
 run_step() {
   local outfile=$1; shift
-  local output exit_code
-  output=$("$@" 2>&1); exit_code=$?
-  echo "$output" >> "$outfile"
-  echo "$output" | grep -qi "not configured\|vault path not configured\|token not configured" && \
+  local start_line exit_code
+  start_line=$(( $(wc -l < "$outfile") + 1 ))
+  echo "STEP:${*:5}" >> "$outfile"   # e.g. "STEP:scrape --parallel"
+  "$@" >> "$outfile" 2>&1; exit_code=$?
+  tail -n +"$start_line" "$outfile" | grep -qi "not configured" && \
     { echo "CONFIG_ERROR" >> "$outfile"; return 1; }
   return $exit_code
 }
@@ -89,11 +90,12 @@ format_status() {
 
 run_novels() {
   local start=$SECONDS check_output
-  check_output=$(uv run python scrape_novels.py check --json 2>&1)
-  echo "$check_output" > "$NOVELS_OUT"
+  echo "STEP:check" > "$NOVELS_OUT"
+  uv run python scrape_novels.py check --json >> "$NOVELS_OUT" 2>&1
+  check_output=$(cat "$NOVELS_OUT")
   if echo "$check_output" | grep -qi "not configured"; then
     echo "STATUS:config_error" >> "$NOVELS_OUT"
-  elif echo "$check_output" | grep -q '"has_new": true'; then
+  elif echo "$check_output" | grep -qE '"new": [1-9]'; then
     if run_step "$NOVELS_OUT" uv run python scrape_novels.py sync --all && \
        run_step "$NOVELS_OUT" uv run python scrape_novels.py move --all; then
       echo "STATUS:synced" >> "$NOVELS_OUT"
@@ -148,23 +150,6 @@ run_raindrop() {
   echo "ELAPSED:$(( SECONDS - start ))" >> "$RAINDROP_OUT"
 }
 
-run_docs() {
-  local start=$SECONDS failed=0
-  for site in $DOC_SITES; do
-    run_step "$DOCS_OUT" uv run python scrape_docs.py discover --site "$site" && \
-    run_step "$DOCS_OUT" uv run python scrape_docs.py scrape --parallel --site "$site" && \
-    run_step "$DOCS_OUT" uv run python scrape_docs.py move --all --site "$site" || failed=1
-  done
-  if grep -q "^CONFIG_ERROR" "$DOCS_OUT"; then
-    echo "STATUS:config_error" >> "$DOCS_OUT"
-  elif [ $failed -eq 0 ]; then
-    echo "STATUS:done" >> "$DOCS_OUT"
-  else
-    echo "STATUS:failed" >> "$DOCS_OUT"
-  fi
-  echo "ELAPSED:$(( SECONDS - start ))" >> "$DOCS_OUT"
-}
-
 run_snowflake() {
   local start=$SECONDS
   if run_step "$SNOWFLAKE_OUT" uv run python scrape_snowflake.py discover && \
@@ -181,20 +166,34 @@ run_snowflake() {
 
 # --- Spinner ---
 
+# Latest progress line from a pipeline's outfile ("[12/40] Chapter 812: OK")
+last_progress() {
+  local outfile=$1 step line
+  step=$(grep "^STEP:" "$outfile" 2>/dev/null | tail -1 | cut -d: -f2-)
+  line=$(tr '\r' '\n' < "$outfile" 2>/dev/null \
+    | grep -v '^\(STEP\|STATUS\|ELAPSED\|CONFIG_ERROR\):\?' \
+    | grep -v '^[[:space:][:punct:]]*$' | tail -1)
+  echo "${step:+[$step] }$line"
+}
+
 spinner() {
   local manifest=$1
   local frames=('⠋' '⠙' '⠹' '⠸' '⠼' '⠴' '⠦' '⠧' '⠇' '⠏')
-  local i=0
+  local i=0 n first=true cols
+  n=$(wc -l < "$manifest" | tr -d ' ')
   while true; do
-    local line=""
+    cols=$(tput cols 2>/dev/null || echo 100)
+    [ "$first" = true ] && first=false || printf "\033[%dA" "$n" >&2
     while IFS=: read -r label outfile; do
-      local st
+      local st icon detail
       st=$(grep "^STATUS:" "$outfile" 2>/dev/null | cut -d: -f2)
-      line+="  $(status_icon "$st") ${label}"
+      if [ -z "$st" ]; then icon="${frames[$i]}"; detail=$(last_progress "$outfile")
+      else icon=$(status_icon "$st"); detail="$st"; fi
+      detail="${detail:0:$(( cols - 20 ))}"
+      printf "\r\033[2K  %b %-10s ${DIM}%s${RESET}\n" "$icon" "$label" "$detail" >&2
     done < "$manifest"
-    printf "\r  ${frames[$i]}${line}  " >&2
     i=$(( (i + 1) % ${#frames[@]} ))
-    sleep 0.15
+    sleep 0.2
   done
 }
 
@@ -207,7 +206,6 @@ PIDS=()
 [ "$SYNC_BLOGS"     = true ] && { run_blogs     & PIDS+=($!); echo "Blogs:$BLOGS_OUT"         >> "$MANIFEST"; }
 [ "$SYNC_MEDIUM"    = true ] && { run_medium    & PIDS+=($!); echo "Medium:$MEDIUM_OUT"       >> "$MANIFEST"; }
 [ "$SYNC_RAINDROP"  = true ] && { run_raindrop  & PIDS+=($!); echo "Raindrop:$RAINDROP_OUT"   >> "$MANIFEST"; }
-[ "$SYNC_DOCS"      = true ] && { run_docs      & PIDS+=($!); echo "Docs:$DOCS_OUT"           >> "$MANIFEST"; }
 [ "$SYNC_SNOWFLAKE" = true ] && { run_snowflake & PIDS+=($!); echo "Snowflake:$SNOWFLAKE_OUT" >> "$MANIFEST"; }
 
 if [ ${#PIDS[@]} -eq 0 ]; then
@@ -223,7 +221,9 @@ if [ "$INTERACTIVE" = true ]; then
   wait "${PIDS[@]}"
   kill "$SPINNER_PID" 2>/dev/null
   wait "$SPINNER_PID" 2>/dev/null
-  printf "\r\033[2K" >&2
+  # Clear the live progress block
+  n=$(wc -l < "$MANIFEST" | tr -d ' ')
+  printf "\033[%dA\033[J" "$n" >&2
 else
   wait "${PIDS[@]}"
 fi
