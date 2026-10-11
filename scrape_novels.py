@@ -26,6 +26,8 @@ import random
 import tomllib
 import argparse
 import threading
+import unicodedata
+from urllib.parse import urlparse
 from pathlib import Path
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -60,9 +62,10 @@ class Config:
         },
         'scraper': {
             'delay': 1.5,
-            'max_workers': 4,
+            'max_workers': 8,
             'max_retries': 3,
-            'parallel_delay_multiplier': 2.0,
+            'requests_per_second': 1.2,  # per site, shared by all workers
+            'sites': {},                 # per-site overrides: {"freewebnovel.com": {"requests_per_second": 3}}
         },
         'notifications': {
             'enabled': False,
@@ -171,7 +174,12 @@ class Config:
 
     @property
     def max_workers(self):
-        return self.get('scraper', 'max_workers', 4)
+        return self.get('scraper', 'max_workers', 8)
+
+    def requests_per_second(self, host):
+        host = host.lower().removeprefix('www.')
+        site = self.get('scraper', 'sites', {}).get(host, {})
+        return site.get('requests_per_second', self.get('scraper', 'requests_per_second', 1.2))
 
     @property
     def max_retries(self):
@@ -233,10 +241,18 @@ class Database:
         self.db_path = db_path
         self.conn = None
 
+    _lock = threading.RLock()
+
     def connect(self):
-        """Connect to database and initialize schema"""
+        """Connect to database (reentrant; schema initialized once per process)"""
+        self._lock.acquire()
+        self._depth = getattr(self, '_depth', 0) + 1
+        if self._depth > 1:
+            return self
         self.conn = duckdb.connect(self.db_path)
-        # Initialize schema
+        if getattr(self, '_schema_ready', False):
+            return self
+        self._schema_ready = True
         for statement in self.SCHEMA.split(';'):
             statement = statement.strip()
             if statement:
@@ -248,9 +264,13 @@ class Database:
 
     def close(self):
         """Close database connection"""
-        if self.conn:
-            self.conn.close()
-            self.conn = None
+        try:
+            self._depth = getattr(self, '_depth', 1) - 1
+            if self._depth == 0 and self.conn:
+                self.conn.close()
+                self.conn = None
+        finally:
+            self._lock.release()
 
     def __enter__(self):
         return self.connect()
@@ -343,6 +363,27 @@ class Database:
                 values
             )
 
+    def set_novel_source(self, novel_id, url, slug, site):
+        """Point a novel at a new site, keeping its chapters and sync history.
+
+        slug/site sit in a UNIQUE index, so DuckDB treats the UPDATE as delete+insert
+        and rejects it while chapters/sync_logs reference the row -- even inside a
+        transaction that deleted them. So: copy child rows to real (crash-safe)
+        tables, commit the delete, update, restore.
+        """
+        tables = ('chapters', 'sync_logs')
+        for t in tables:
+            self.conn.execute(f"CREATE OR REPLACE TABLE parked_{t} AS SELECT * FROM {t} WHERE novel_id = ?", [novel_id])
+        for t in tables:
+            self.conn.execute(f"DELETE FROM {t} WHERE novel_id = ?", [novel_id])
+        try:
+            self.conn.execute("UPDATE novels SET url = ?, slug = ?, site = ? WHERE id = ?",
+                              [url, slug, site, novel_id])
+        finally:
+            for t in tables:
+                self.conn.execute(f"INSERT INTO {t} SELECT * FROM parked_{t}")
+                self.conn.execute(f"DROP TABLE parked_{t}")
+
     def remove_novel(self, novel_id):
         """Remove a novel and its chapters"""
         self.conn.execute("DELETE FROM chapters WHERE novel_id = ?", [novel_id])
@@ -416,6 +457,40 @@ class Database:
 # Base Scraper
 # =============================================================================
 
+class RateLimiter:
+    """Per-host request pacing shared by all threads, with temporary backoff on 429/503."""
+
+    _registry = {}
+    _registry_lock = threading.Lock()
+    BACKOFF_SECONDS = 60
+
+    def __init__(self, rps):
+        self.interval = 1.0 / max(rps, 0.01)
+        self.next_at = 0.0
+        self.backoff_until = 0.0
+        self.lock = threading.Lock()
+
+    @classmethod
+    def for_host(cls, host, rps):
+        with cls._registry_lock:
+            if host not in cls._registry:
+                cls._registry[host] = cls(rps)
+            return cls._registry[host]
+
+    def wait(self):
+        with self.lock:
+            now = time.monotonic()
+            interval = self.interval * (2 if now < self.backoff_until else 1)
+            slot = max(now, self.next_at)
+            self.next_at = slot + interval * random.uniform(0.8, 1.2)
+        if slot > now:
+            time.sleep(slot - now)
+
+    def penalize(self):
+        with self.lock:
+            self.backoff_until = time.monotonic() + self.BACKOFF_SECONDS
+
+
 class NovelScraper:
     """Base scraper class with common functionality"""
 
@@ -435,6 +510,24 @@ class NovelScraper:
             'Accept-Language': 'en-US,en;q=0.5',
         })
         self.lock = threading.Lock()
+        self._rate_limit_session()
+
+    def _rate_limit_session(self):
+        """Route every request on this session through the per-host RateLimiter."""
+        send = self.scraper.request
+        config = self.config
+
+        def limited(method, url, *args, **kwargs):
+            host = urlparse(url).netloc
+            limiter = RateLimiter.for_host(host, config.requests_per_second(host))
+            limiter.wait()
+            response = send(method, url, *args, **kwargs)
+            if response.status_code in (429, 503):
+                print(f"  rate limited by {host} (HTTP {response.status_code}), slowing down for {RateLimiter.BACKOFF_SECONDS}s")
+                limiter.penalize()
+            return response
+
+        self.scraper.request = limited
 
     def sanitize_filename(self, name):
         """Convert name to valid filename"""
@@ -470,6 +563,38 @@ class NovelScraper:
         folder_name = self.get_folder_name(novel_name)
         return f"{folder_name.replace(' ', '_')}_Index"
 
+    # Sites inject their domain in stylized Unicode (𝓯𝓻𝓮𝓮𝙬𝓮𝙗𝙣𝒐𝒗𝒆𝓵.𝓬𝓸𝒎) to tag copied text.
+    # Runs of math-alphanumeric/letterlike chars, dots and slashes, NFKC-normalized, then
+    # checked against known source names.
+    # Math alphanumerics, letterlike symbols, Latin-with-diacritics, fullwidth forms
+    _STYLED = '\U0001D400-\U0001D7FF℀-⅏Ḁ-ỿ＀-￯'
+    _STYLED_RUN = re.compile(rf'[{_STYLED}][{_STYLED}a-zA-ZЀ-ӿ̀-ͯ./()]*')
+    _WATERMARK_SOURCES = re.compile(r'(f|\b)r?e+\W*web\W*novel|novel\W*bin|light\W*novel\W*translations|ranobes', re.I)
+    _CONFUSABLES = str.maketrans('АВЕКМНОРСТХаеорсух', 'ABEKMHOPCTXaeopcyx')
+
+    @classmethod
+    def _plain(cls, text):
+        # NFKD splits off combining marks (ṛ -> r + dot); drop them, then map Cyrillic look-alikes
+        decomposed = unicodedata.normalize('NFKD', text)
+        return ''.join(ch for ch in decomposed if not unicodedata.combining(ch)).translate(cls._CONFUSABLES)
+    # "Find new updates on n(o)v/e/lbin": obfuscated sentence appended to a paragraph
+    _UPDATE_TAG = re.compile(r'\s*\S*\s+\S*ew\s+upd\S*\s+on\s+\S+\s*$')
+
+    def strip_watermarks(self, text):
+        def drop(m):
+            return '' if self._WATERMARK_SOURCES.search(self._plain(m.group(0))) else m.group(0)
+
+        lines = []
+        for line in text.split('\n'):
+            cleaned = self._STYLED_RUN.sub(drop, line)
+            if cleaned != line:
+                cleaned = re.sub(r'(?<=\S) {2,}(?=\S)', ' ', cleaned)
+            norm = re.sub(r'[^a-z]', '', self._plain(cleaned).lower())
+            if self._WATERMARK_SOURCES.search(norm):
+                cleaned = self._UPDATE_TAG.sub('', cleaned)
+            lines.append(cleaned.rstrip() if cleaned != line else line)
+        return '\n'.join(lines)
+
     NAV_MARKER = "<!-- nav-footer -->"
 
     def strip_nav_footer(self, content):
@@ -489,8 +614,12 @@ class NovelScraper:
         index_link = f"[[{index_wikilink}|Index]]"
         return f"\n\n---\n\n{self.NAV_MARKER}\n{prev_link} | {index_link} | {next_link}\n"
 
-    def update_chapter_navigation(self, novel_name, chapter_nums, target_dir=None):
-        """Add/update prev/next/index nav footer on all chapter files in target_dir."""
+    def update_chapter_navigation(self, novel_name, chapter_nums, target_dir=None, only=None):
+        """Add/update prev/next/index nav footer on chapter files in target_dir.
+
+        With `only`, rewrite just those chapters and their neighbours (whose
+        prev/next links change) instead of every file.
+        """
         folder_name = self.get_folder_name(novel_name)
         base = Path(target_dir) if target_dir else Path(self.output_dir)
         novel_dir = base / folder_name
@@ -499,7 +628,15 @@ class NovelScraper:
             return
 
         chapter_nums = sorted(chapter_nums)
+        if only is not None:
+            only = set(only)
+            touch = set()
+            for i, num in enumerate(chapter_nums):
+                if num in only:
+                    touch.update(j for j in (i - 1, i, i + 1) if 0 <= j < len(chapter_nums))
         for i, num in enumerate(chapter_nums):
+            if only is not None and i not in touch:
+                continue
             filepath = novel_dir / self.get_chapter_filename(novel_name, num)
             if not filepath.exists():
                 continue
@@ -518,6 +655,7 @@ class NovelScraper:
         filepath = os.path.join(novel_dir, filename)
 
         tag_slug = self.to_kebab_case(novel_name)
+        content = self.strip_watermarks(content)
 
         markdown_content = f"""---
 tags:
@@ -833,8 +971,9 @@ class NovelBinScraper(NovelScraper):
 
                 chapters.sort(key=lambda x: x['num'])
                 return chapters
-        except Exception:
-            pass
+            print(f"Chapter list HTTP {response.status_code}: {ajax_url}")
+        except Exception as e:
+            print(f"Chapter list request failed ({type(e).__name__}): {e}")
         return []
 
     def scrape_chapter_by_url(self, url, retries=None):
@@ -1325,8 +1464,23 @@ class NovelManager:
                 print("Error: Specify --name or --all")
                 return
 
+        # Novels on different sites run concurrently; each site is paced by its RateLimiter
+        by_site = {}
         for novel in novels:
-            self._sync_single_novel(novel, parallel)
+            by_site.setdefault(novel['site'], []).append(novel)
+
+        def sync_site(site_novels):
+            for novel in site_novels:
+                try:
+                    self._sync_single_novel(novel, parallel)
+                except Exception as e:
+                    print(f"Error syncing {novel['name']}: {e}")
+
+        with ThreadPoolExecutor(max_workers=len(by_site) or 1) as executor:
+            list(executor.map(sync_site, by_site.values()))
+
+        with self.db:
+            self.db.conn.execute("CHECKPOINT")
 
     def _sync_single_novel(self, novel, parallel=True):
         """Sync a single novel"""
@@ -1345,11 +1499,13 @@ class NovelManager:
             print("Failed to fetch chapter list")
             return
 
-        # Find new chapters
+        # Find chapters not downloaded yet (including gaps left by earlier failures)
         with self.db:
-            latest_local = self.db.get_latest_chapter(novel['id'])
+            have = {c['chapter_num'] for c in self.db.get_chapters(novel['id'])}
 
-        new_chapters = [c for c in chapters if c['num'] > latest_local]
+        # Novels imported mid-series start at their first local chapter; don't backfill below it
+        floor = min(have) if have else 0
+        new_chapters = [c for c in chapters if c['num'] not in have and c['num'] >= floor]
 
         if not new_chapters:
             print("No new chapters")
@@ -1359,17 +1515,18 @@ class NovelManager:
 
         # Download
         if parallel and len(new_chapters) > 1:
-            successful, failed = self._download_parallel(scraper, novel, new_chapters)
+            downloaded, failed = self._download_parallel(scraper, novel, new_chapters)
         else:
-            successful, failed = self._download_sequential(scraper, novel, new_chapters)
+            downloaded, failed = self._download_sequential(scraper, novel, new_chapters)
+        successful = len(downloaded)
 
-        # Create index and update navigation
+        # Create index and update navigation (only new chapters + their neighbours)
         if successful > 0:
             with self.db:
                 all_chapters = self.db.get_chapters(novel['id'])
                 chapter_nums = [c['chapter_num'] for c in all_chapters]
             scraper.create_index_file(novel['name'], chapter_nums)
-            scraper.update_chapter_navigation(novel['name'], chapter_nums)
+            scraper.update_chapter_navigation(novel['name'], chapter_nums, only=downloaded)
 
         # Log sync
         with self.db:
@@ -1380,69 +1537,99 @@ class NovelManager:
 
         print(f"\nComplete: {successful} downloaded, {failed} failed")
 
+    DB_BATCH = 50
+
+    # Pages that aren't the chapter: link-out stubs, login/preview walls
+    _PLACEHOLDER = re.compile(r'click the link to start reading|log ?in to (read|continue)|read (the )?(full|rest of the) chapter (at|on)', re.I)
+
+    def _looks_like_placeholder(self, content, seen):
+        """Reject content that is a stub rather than the chapter. `seen` maps a
+        content fingerprint to the first chapter that had it: the same text on
+        several chapters means the site served the novel synopsis."""
+        if self._PLACEHOLDER.search(content):
+            return 'link-out/preview stub'
+        key = re.sub(r'\W+', '', content)[:400]
+        if key in seen:
+            return f'same text as chapter {seen[key]} (site served synopsis)'
+        return None
+
+    def _flush_chapters(self, novel, rows):
+        if rows:
+            with self.db:
+                for chapter_num, title, filepath, char_count in rows:
+                    self.db.add_chapter(novel['id'], chapter_num, title, filepath, char_count)
+            rows.clear()
+
     def _download_parallel(self, scraper, novel, chapters):
-        """Download chapters in parallel"""
+        """Download chapters in parallel; request pacing comes from the per-site RateLimiter"""
         max_workers = self.config.max_workers
-        delay = self.config.delay * self.config.get('scraper', 'parallel_delay_multiplier', 2.0)
+        rps = self.config.requests_per_second(urlparse(chapters[0]['url']).netloc)
+        print(f"Downloading with {max_workers} workers ({rps} req/s)")
 
-        print(f"Downloading with {max_workers} workers (delay: {delay}s)")
-
-        successful = 0
-        failed = 0
-        results = {}
+        downloaded, failed, pending = [], 0, []
+        seen, seen_lock = {}, threading.Lock()
 
         def download_chapter(chapter):
-            # Add jitter
-            time.sleep(random.uniform(delay * 0.7, delay * 1.3))
-
             title, content = scraper.scrape_chapter_by_url(chapter['url'])
             if content:
+                with seen_lock:
+                    reason = self._looks_like_placeholder(content, seen)
+                    seen.setdefault(re.sub(r'\W+', '', content)[:400], chapter['num'])
+                if reason:
+                    print(f"  Chapter {chapter['num']} rejected: {reason}")
+                    return chapter['num'], False, None, None, None
                 filepath, char_count = scraper.save_chapter(novel['name'], chapter['num'], title, content)
                 return chapter['num'], True, title, filepath, char_count
             return chapter['num'], False, None, None, None
 
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
-            futures = {executor.submit(download_chapter, ch): ch for ch in chapters}
+            futures = [executor.submit(download_chapter, ch) for ch in chapters]
 
             for i, future in enumerate(as_completed(futures)):
                 chapter_num, success, title, filepath, char_count = future.result()
 
                 if success:
-                    with self.db:
-                        self.db.add_chapter(novel['id'], chapter_num, title, filepath, char_count)
-                    successful += 1
+                    pending.append((chapter_num, title, filepath, char_count))
+                    downloaded.append(chapter_num)
                     print(f"[{i+1}/{len(chapters)}] Chapter {chapter_num}: OK ({char_count} chars)")
                 else:
                     failed += 1
                     print(f"[{i+1}/{len(chapters)}] Chapter {chapter_num}: FAILED")
 
-        return successful, failed
+                if len(pending) >= self.DB_BATCH:
+                    self._flush_chapters(novel, pending)
+
+        self._flush_chapters(novel, pending)
+        return downloaded, failed
 
     def _download_sequential(self, scraper, novel, chapters):
-        """Download chapters sequentially"""
-        delay = self.config.delay
-        successful = 0
+        """Download chapters sequentially (paced by the per-site RateLimiter)"""
+        seen = {}
+        downloaded = []
         failed = 0
 
         for i, chapter in enumerate(chapters):
             print(f"[{i+1}/{len(chapters)}] Chapter {chapter['num']}...", end=" ", flush=True)
 
             title, content = scraper.scrape_chapter_by_url(chapter['url'])
+            reason = self._looks_like_placeholder(content, seen) if content else None
+            if content:
+                seen.setdefault(re.sub(r'\W+', '', content)[:400], chapter['num'])
+            if reason:
+                print(f"rejected: {reason}")
+                content = None
 
             if content:
                 filepath, char_count = scraper.save_chapter(novel['name'], chapter['num'], title, content)
                 with self.db:
                     self.db.add_chapter(novel['id'], chapter['num'], title, filepath, char_count)
                 print(f"OK ({char_count} chars)")
-                successful += 1
+                downloaded.append(chapter['num'])
             else:
                 print("FAILED")
                 failed += 1
 
-            if i < len(chapters) - 1:
-                time.sleep(delay)
-
-        return successful, failed
+        return downloaded, failed
 
     def move_to_obsidian(self, name=None, all_novels=False):
         """Move downloaded chapters to Obsidian vault"""
@@ -1520,7 +1707,7 @@ class NovelManager:
             all_chapters = self.db.get_chapters(novel['id'])
             all_chapter_nums = [c['chapter_num'] for c in all_chapters]
         scraper = NovelScraper(self.config)
-        scraper.update_chapter_navigation(novel['name'], all_chapter_nums, target_dir=obsidian_path)
+        scraper.update_chapter_navigation(novel['name'], all_chapter_nums, target_dir=obsidian_path, only=moved)
 
         print(f"Moved {len(moved)} chapters to Obsidian: {novel['name']}")
 
@@ -1746,6 +1933,14 @@ Examples:
     remove_parser.add_argument('name', help='Novel name')
 
     # Set status command
+    clean_parser = subparsers.add_parser('clean-watermarks', help='Strip source watermarks from saved chapters')
+    clean_parser.add_argument('--vault', action='store_true', help='Clean the Obsidian vault (default: staging)')
+    clean_parser.add_argument('--apply', action='store_true', help='Rewrite files (default: dry run)')
+
+    seturl_parser = subparsers.add_parser('set-url', help='Move a novel to another supported site (keeps chapters)')
+    seturl_parser.add_argument('name', help='Novel name')
+    seturl_parser.add_argument('url', help='New novel URL')
+
     status_parser = subparsers.add_parser('set-status', help='Set novel status')
     status_parser.add_argument('name', help='Novel name')
     status_parser.add_argument('status', choices=['ongoing', 'completed', 'hiatus', 'dropped'],
@@ -1808,6 +2003,37 @@ Examples:
     elif args.command == 'remove':
         manager = NovelManager(config)
         manager.remove_novel(args.name)
+
+    elif args.command == 'clean-watermarks':
+        root = Path(config.obsidian_vault if args.vault else config.staging_dir)
+        scraper = NovelScraper(config)
+        changed = {}
+        for f in sorted(root.glob('*/*.md')):
+            text = f.read_text(encoding='utf-8')
+            cleaned = scraper.strip_watermarks(text)
+            if cleaned != text:
+                changed[f.parent.name] = changed.get(f.parent.name, 0) + 1
+                if args.apply:
+                    f.write_text(cleaned, encoding='utf-8')
+        for novel, n in sorted(changed.items()):
+            print(f"{novel}: {n} files")
+        verb = 'Cleaned' if args.apply else 'Would clean (dry run, pass --apply)'
+        print(f"{verb}: {sum(changed.values())} files in {root}")
+
+    elif args.command == 'set-url':
+        scraper, site = get_scraper_for_url(args.url, config)
+        slug = extract_slug_from_url(args.url, site) if scraper else None
+        if not slug:
+            print(f"Error: Unsupported or unparseable URL: {args.url}")
+            return
+        manager = NovelManager(config)
+        with manager.db:
+            novel = manager.db.get_novel(name=args.name)
+            if not novel:
+                print(f"Error: Novel '{args.name}' not found")
+            else:
+                manager.db.set_novel_source(novel['id'], args.url, slug, site)
+                print(f"'{args.name}' now tracks {site} ({slug})")
 
     elif args.command == 'set-status':
         manager = NovelManager(config)

@@ -17,14 +17,18 @@ database = "novels.db"
 # Default delay between requests (seconds)
 delay = 1.5
 
-# Parallel workers for downloading
-max_workers = 4
+# Parallel workers for downloading (overlap slow responses; pacing is set below)
+max_workers = 8
 
 # Retry attempts for failed chapters
 max_retries = 3
 
-# Delay multiplier for parallel mode (to avoid rate limiting)
-parallel_delay_multiplier = 2.0
+# Max requests/sec per site, shared by all workers. Auto-halves for 60s on HTTP 429/503.
+requests_per_second = 1.2
+
+# Per-site overrides
+# [scraper.sites."freewebnovel.com"]
+# requests_per_second = 3.0
 
 [blogs]
 # Staging folder for blog downloads (before moving to Obsidian)

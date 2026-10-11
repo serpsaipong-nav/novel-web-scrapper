@@ -89,21 +89,24 @@ format_status() {
 # --- Pipeline functions ---
 
 run_novels() {
-  local start=$SECONDS check_output
-  echo "STEP:check" > "$NOVELS_OUT"
-  uv run python scrape_novels.py check --json >> "$NOVELS_OUT" 2>&1
-  check_output=$(cat "$NOVELS_OUT")
-  if echo "$check_output" | grep -qi "not configured"; then
-    echo "STATUS:config_error" >> "$NOVELS_OUT"
-  elif echo "$check_output" | grep -qE '"new": [1-9]'; then
-    if run_step "$NOVELS_OUT" uv run python scrape_novels.py sync --all && \
-       run_step "$NOVELS_OUT" uv run python scrape_novels.py move --all; then
-      echo "STATUS:synced" >> "$NOVELS_OUT"
+  # sync fetches each chapter list once and skips novels with nothing new,
+  # so no separate `check` pass is needed
+  local start=$SECONDS
+  : > "$NOVELS_OUT"
+  if run_step "$NOVELS_OUT" uv run python scrape_novels.py sync --all; then
+    if grep -q "^Found [0-9]* new chapters" "$NOVELS_OUT"; then
+      if run_step "$NOVELS_OUT" uv run python scrape_novels.py move --all; then
+        echo "STATUS:synced" >> "$NOVELS_OUT"
+      else
+        echo "STATUS:failed" >> "$NOVELS_OUT"
+      fi
     else
-      echo "STATUS:failed" >> "$NOVELS_OUT"
+      echo "STATUS:no_new" >> "$NOVELS_OUT"
     fi
+  elif grep -q "^CONFIG_ERROR" "$NOVELS_OUT"; then
+    echo "STATUS:config_error" >> "$NOVELS_OUT"
   else
-    echo "STATUS:no_new" >> "$NOVELS_OUT"
+    echo "STATUS:failed" >> "$NOVELS_OUT"
   fi
   echo "ELAPSED:$(( SECONDS - start ))" >> "$NOVELS_OUT"
 }
