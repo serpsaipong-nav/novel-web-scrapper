@@ -54,7 +54,7 @@ class Config:
             'max_retries': 3,
             'max_workers': 4,
             'aws_paths': [],
-            'databricks_paths': ['aws/en'],
+            'databricks_paths': ['aws/en', 'azure/en', 'gcp/en'],
         }
     }
 
@@ -168,7 +168,7 @@ class Config:
 
     @property
     def databricks_paths(self):
-        return self.get('databricks_paths', ['aws/en'])
+        return self.get('databricks_paths', ['aws/en', 'azure/en', 'gcp/en'])
 
 
 # =============================================================================
@@ -253,7 +253,7 @@ class DocsDatabase:
         except duckdb.ConstraintException:
             return False
 
-    def get_pages(self, site=None, status=None, limit=None, slug=None):
+    def get_pages(self, site=None, status=None, limit=None, slug=None, slug_prefix=None):
         """Get pages, optionally filtered by site and/or status"""
         query = "SELECT id, site, slug, url, title, parent_path, status, file_path, in_obsidian FROM doc_pages"
         conditions = []
@@ -267,6 +267,9 @@ class DocsDatabase:
         if slug:
             conditions.append("slug = ?")
             params.append(slug)
+        if slug_prefix:
+            conditions.append("slug LIKE ?")
+            params.append(slug_prefix.rstrip('/') + '/%')
         if conditions:
             query += " WHERE " + " AND ".join(conditions)
         query += " ORDER BY id"
@@ -342,9 +345,10 @@ class DocsDatabase:
             WHERE site = ? AND slug IN ({placeholders})
         """, [site] + list(slugs))
 
-    def reset_failed(self, site=None):
-        """Reset failed pages to pending"""
-        query = "UPDATE doc_pages SET status = 'pending', error_reason = NULL, error_detail = NULL WHERE status = 'failed'"
+    def reset_failed(self, site=None, force=False):
+        """Reset failed (or all downloaded) pages to pending"""
+        statuses = "('failed', 'downloaded')" if force else "('failed',)"
+        query = f"UPDATE doc_pages SET status = 'pending', error_reason = NULL, error_detail = NULL WHERE status IN {statuses}"
         params = []
         if site:
             query += " AND site = ?"
@@ -390,6 +394,9 @@ class BaseSiteScraper(ABC):
     SITE_LABEL = ''
     BASE_URL = ''
 
+    # Widest markdown table worth emitting; anything beyond this is malformed markup
+    MAX_TABLE_COLS = 64
+
     def __init__(self):
         self.session = requests.Session()
         self.session.headers.update({
@@ -409,10 +416,17 @@ class BaseSiteScraper(ABC):
         """Fetch and convert a single page. Returns {title, content} or {error, reason, detail}"""
         pass
 
+    def base_tags(self, page):
+        """Return the base tag list for a page. Override to change per-site."""
+        return ['clippings', 'documentation', self.SITE_KEY]
+
     def extra_tags(self, page):
-        """Return additional tags for a page beyond ['clippings', 'documentation', SITE_KEY].
-        Override in subclasses to add site-specific tags."""
+        """Return additional tags appended after base_tags. Override for site-specific tags."""
         return []
+
+    def slug_to_file_parts(self, slug):
+        """Convert a slug to path components for file storage. Override to reshape paths."""
+        return slug.split('/')
 
     # -------------------------------------------------------------------------
     # HTML to Markdown conversion
@@ -420,7 +434,7 @@ class BaseSiteScraper(ABC):
 
     def _html_to_markdown(self, html):
         """Convert body HTML string to markdown"""
-        soup = BeautifulSoup(html, 'html.parser')
+        soup = BeautifulSoup(html, 'lxml')
 
         # Strip nav/sidebar/TOC/footer (keep header — may contain page title inside content)
         for tag in soup.find_all(['nav', 'footer', 'aside', 'script', 'style', 'noscript', 'svg']):
@@ -702,16 +716,23 @@ class BaseSiteScraper(ABC):
         """Convert HTML table to markdown table"""
         rows = []
         for tr in table.find_all('tr'):
+            # Rows owned by a nested table, or re-nested inside another row by a
+            # lenient parser fed unclosed </tr>/</td>, would otherwise hoist every
+            # descendant cell into one row — padding the whole grid to that width
+            # and turning a large table into gigabytes of markdown.
+            if tr.find_parent('table') is not table or tr.find_parent('tr') is not None:
+                continue
             cells = [td.get_text(strip=True).replace('|', '\\|').replace('\n', ' ')
-                     for td in tr.find_all(['th', 'td'])]
+                     for td in tr.find_all(['th', 'td'], recursive=False)]
             if cells:
                 rows.append(cells)
 
         if not rows:
             return
 
-        max_cols = max(len(r) for r in rows)
+        max_cols = min(max(len(r) for r in rows), self.MAX_TABLE_COLS)
         for row in rows:
+            del row[max_cols:]
             while len(row) < max_cols:
                 row.append('')
 
@@ -757,7 +778,7 @@ class SnowflakeScraper(BaseSiteScraper):
             resp.raise_for_status()
 
             # Look for __NEXT_DATA__ script tag
-            soup = BeautifulSoup(resp.text, 'html.parser')
+            soup = BeautifulSoup(resp.text, 'lxml')
             script = soup.find('script', id='__NEXT_DATA__')
             if script and script.string:
                 data = json.loads(script.string)
@@ -915,7 +936,7 @@ class SnowflakeScraper(BaseSiteScraper):
             try:
                 resp = self.session.get(url, timeout=30)
                 resp.raise_for_status()
-                soup = BeautifulSoup(resp.text, 'html.parser')
+                soup = BeautifulSoup(resp.text, 'lxml')
 
                 title = None
                 og_title = soup.find('meta', property='og:title')
@@ -1065,7 +1086,7 @@ class SodaScraper(BaseSiteScraper):
                 resp = self.session.get(url, timeout=30)
                 resp.raise_for_status()
 
-                soup = BeautifulSoup(resp.text, 'html.parser')
+                soup = BeautifulSoup(resp.text, 'lxml')
 
                 # Extract title
                 title = None
@@ -1281,7 +1302,7 @@ class AWSScraper(BaseSiteScraper):
                 resp = self.session.get(url, timeout=30)
                 resp.raise_for_status()
 
-                soup = BeautifulSoup(resp.text, 'html.parser')
+                soup = BeautifulSoup(resp.text, 'lxml')
 
                 # Extract title: prefer h1.topictitle, fall back to meta/title tag
                 title = None
@@ -1386,11 +1407,23 @@ class DatabricksDocsScraper(BaseSiteScraper):
         # e.g. ["aws/en", "gcp/en"] — defaults to aws/en only
         self.paths = config.databricks_paths or ['aws/en']
 
+    def base_tags(self, page):
+        """Tags: clippings + databricks (no generic 'documentation' tag)."""
+        return ['clippings', 'databricks']
+
     def extra_tags(self, page):
         """Add cloud-platform tag (aws/gcp/azure) derived from the slug prefix."""
         slug = page.get('slug', '')
         cloud = slug.split('/')[0].lower() if slug else ''
         return [self._CLOUD_MAP[cloud]] if cloud in self._CLOUD_MAP else []
+
+    def slug_to_file_parts(self, slug):
+        """Strip the language component so paths are cloud/category/page, not cloud/en/category/page."""
+        parts = slug.split('/')
+        # aws/en/category/page  →  aws/category/page
+        if len(parts) >= 2 and parts[1] == 'en':
+            parts = [parts[0]] + parts[2:]
+        return parts
 
     def _parse_sitemap_urls(self, root, ns):
         """Parse <url> entries from a sitemap XML"""
@@ -1473,7 +1506,7 @@ class DatabricksDocsScraper(BaseSiteScraper):
                 resp = self.session.get(url, timeout=30)
                 resp.raise_for_status()
 
-                soup = BeautifulSoup(resp.text, 'html.parser')
+                soup = BeautifulSoup(resp.text, 'lxml')
 
                 # Extract title from first h1, fall back to og:title / <title>
                 title = None
@@ -1805,7 +1838,7 @@ class DocsManager:
                 print(f"  Downloaded: {counts.get('downloaded', 0)}")
                 print(f"  Failed: {counts.get('failed', 0)}")
 
-    def scrape(self, site=None, limit=None, slug=None, parallel=False):
+    def scrape(self, site=None, limit=None, slug=None, parallel=False, slug_prefix=None):
         """Scrape documentation pages"""
         self._setup_signal_handlers()
 
@@ -1818,7 +1851,8 @@ class DocsManager:
                 if self._shutdown:
                     break
 
-                pages = self.db.get_pages(site=site_key, status='pending', limit=limit, slug=slug)
+                pages = self.db.get_pages(site=site_key, status='pending', limit=limit,
+                                          slug=slug, slug_prefix=slug_prefix)
 
                 if not pages:
                     print(f"No pending pages for {scraper.SITE_LABEL}.")
@@ -1998,11 +2032,11 @@ class DocsManager:
         slug = page['slug']
 
         # Build file path mirroring URL hierarchy
-        # e.g. docs_obsidian/Snowflake/en/guides/data-loading.md
+        # e.g. docs_obsidian/Snowflake/guides/data-loading.md
         site_dir = Path(self.config.staging_dir) / scraper.SITE_LABEL
 
-        # Use slug as directory structure
-        slug_parts = slug.split('/')
+        # Use scraper-specific path parts (allows stripping language prefixes etc.)
+        slug_parts = scraper.slug_to_file_parts(slug)
         if len(slug_parts) > 1:
             subdir = '/'.join(slug_parts[:-1])
             filename = slug_parts[-1]
@@ -2030,7 +2064,7 @@ class DocsManager:
         url = page.get('url', '')
         today = datetime.now().strftime('%Y-%m-%d')
 
-        tags = ['clippings', 'documentation', scraper.SITE_KEY] + scraper.extra_tags(page)
+        tags = scraper.base_tags(page) + scraper.extra_tags(page)
 
         fm = []
         fm.append('---')
@@ -2158,11 +2192,12 @@ class DocsManager:
 
         print(f"Moved {moved_count} pages to: {obsidian_path}")
 
-    def retry_failed(self, site=None):
-        """Reset failed pages to pending"""
+    def retry_failed(self, site=None, force=False):
+        """Reset failed (or all downloaded) pages to pending"""
         with self.db:
-            count = self.db.reset_failed(site=site)
-        print(f"Reset failed pages. Pending count: {count}")
+            count = self.db.reset_failed(site=site, force=force)
+        label = "all downloaded+failed" if force else "failed"
+        print(f"Reset {label} pages to pending. Pending count: {count}")
 
     def show_config(self):
         """Display current configuration"""
@@ -2251,6 +2286,8 @@ Examples:
                                 help='Only scrape this site')
     scrape_parser.add_argument('--limit', type=int, help='Limit number of pages to download')
     scrape_parser.add_argument('--slug', type=str, help='Download a specific page by slug')
+    scrape_parser.add_argument('--slug-prefix', type=str,
+                                help='Only scrape pages whose slug starts with this prefix (e.g. aws/)')
     scrape_parser.add_argument('--parallel', action='store_true',
                                 help='Download in parallel (default 4 workers)')
     scrape_parser.add_argument('--workers', type=int,
@@ -2280,6 +2317,8 @@ Examples:
     retry_parser = subparsers.add_parser('retry', help='Reset failed pages to pending')
     retry_parser.add_argument('--site', choices=list(SITE_SCRAPERS.keys()),
                                help='Only retry this site')
+    retry_parser.add_argument('--force', action='store_true',
+                               help='Also reset already-downloaded pages (full re-scrape)')
 
     # Config
     config_parser = subparsers.add_parser('config', help='View/set configuration')
@@ -2301,7 +2340,8 @@ Examples:
         if args.workers:
             config.set('max_workers', args.workers)
             config.load()
-        manager.scrape(site=args.site, limit=args.limit, slug=args.slug, parallel=parallel)
+        manager.scrape(site=args.site, limit=args.limit, slug=args.slug,
+                       parallel=parallel, slug_prefix=args.slug_prefix)
 
     elif args.command == 'list':
         manager.list_pages(site=args.site, status=args.status, json_output=args.json)
@@ -2313,7 +2353,7 @@ Examples:
         manager.move_to_obsidian(all_pages=args.all, site=args.site)
 
     elif args.command == 'retry':
-        manager.retry_failed(site=args.site)
+        manager.retry_failed(site=args.site, force=args.force)
 
     elif args.command == 'config':
         if args.action == 'show':
