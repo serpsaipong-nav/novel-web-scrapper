@@ -1,0 +1,270 @@
+{
+  "blogs": {
+    "after_set": {
+      "database_path": "<ROOT>/blogs.db",
+      "delay": 2.5,
+      "max_retries": 3,
+      "max_workers": 9,
+      "obsidian_vault": "/v/b",
+      "staging_dir": "<ROOT>/blogs_obsidian"
+    },
+    "base_override": {
+      "database_path": "<ROOT>/blogs.db",
+      "delay": 7.5,
+      "max_retries": 3,
+      "max_workers": 2,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/stg"
+    },
+    "defaults": {
+      "database_path": "<ROOT>/blogs.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/blogs_obsidian"
+    },
+    "local_file": "[blogs]\nobsidian_vault = \"/v/b\"\nmax_workers = 9\ndelay = 2.5\n",
+    "reloaded": {
+      "database_path": "<ROOT>/blogs.db",
+      "delay": 2.5,
+      "max_retries": 3,
+      "max_workers": 9,
+      "obsidian_vault": "/v/b",
+      "staging_dir": "<ROOT>/blogs_obsidian"
+    }
+  },
+  "docs": {
+    "after_set": {
+      "aws_paths": [
+        "AmazonS3/latest/userguide"
+      ],
+      "database_path": "<ROOT>/docs.db",
+      "databricks_paths": [
+        "aws/en",
+        "azure/en",
+        "gcp/en"
+      ],
+      "delay": 1.0,
+      "max_retries": 5,
+      "max_workers": 4,
+      "obsidian_vault": "/v/d",
+      "staging_dir": "<ROOT>/docs_obsidian"
+    },
+    "base_override": {
+      "aws_paths": [],
+      "database_path": "<ROOT>/docs.db",
+      "databricks_paths": [
+        "aws/en",
+        "azure/en",
+        "gcp/en"
+      ],
+      "delay": 7.5,
+      "max_retries": 3,
+      "max_workers": 2,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/stg"
+    },
+    "defaults": {
+      "aws_paths": [],
+      "database_path": "<ROOT>/docs.db",
+      "databricks_paths": [
+        "aws/en",
+        "azure/en",
+        "gcp/en"
+      ],
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/docs_obsidian"
+    },
+    "local_file": "[docs]\nobsidian_vault = \"/v/d\"\naws_paths = [\"AmazonS3/latest/userguide\"]\nmax_retries = 5\n",
+    "reloaded": {
+      "aws_paths": [
+        "AmazonS3/latest/userguide"
+      ],
+      "database_path": "<ROOT>/docs.db",
+      "databricks_paths": [
+        "aws/en",
+        "azure/en",
+        "gcp/en"
+      ],
+      "delay": 1.0,
+      "max_retries": 5,
+      "max_workers": 4,
+      "obsidian_vault": "/v/d",
+      "staging_dir": "<ROOT>/docs_obsidian"
+    }
+  },
+  "medium": {
+    "after_set": {
+      "database_path": "<ROOT>/medium.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "obsidian_vault": "/v/m",
+      "sid": "SID",
+      "staging_dir": "<ROOT>/medium_obsidian",
+      "uid": "",
+      "users": [
+        "alice",
+        "bob"
+      ]
+    },
+    "base_override": {
+      "database_path": "<ROOT>/medium.db",
+      "delay": 7.5,
+      "max_retries": 3,
+      "max_workers": 2,
+      "obsidian_vault": "",
+      "sid": "",
+      "staging_dir": "<ROOT>/stg",
+      "uid": "",
+      "users": []
+    },
+    "defaults": {
+      "database_path": "<ROOT>/medium.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "obsidian_vault": "",
+      "sid": "",
+      "staging_dir": "<ROOT>/medium_obsidian",
+      "uid": "",
+      "users": []
+    },
+    "local_file": "[medium]\nobsidian_vault = \"/v/m\"\nusers = [\"alice\", \"bob\"]\nsid = \"SID\"\n",
+    "reloaded": {
+      "database_path": "<ROOT>/medium.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "obsidian_vault": "/v/m",
+      "sid": "SID",
+      "staging_dir": "<ROOT>/medium_obsidian",
+      "uid": "",
+      "users": [
+        "alice",
+        "bob"
+      ]
+    }
+  },
+  "novels": {
+    "after_set": {
+      "database_path": "<ROOT>/novels.db",
+      "delay": 2.5,
+      "max_retries": 3,
+      "max_workers": 6,
+      "obsidian_vault": "/v/n",
+      "staging_dir": "<ROOT>/novels_obsidian"
+    },
+    "base_override": {
+      "database_path": "<ROOT>/novels.db",
+      "delay": 7.5,
+      "max_retries": 3,
+      "max_workers": 2,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/novels_obsidian"
+    },
+    "defaults": {
+      "database_path": "<ROOT>/novels.db",
+      "delay": 1.5,
+      "max_retries": 3,
+      "max_workers": 8,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/novels_obsidian"
+    },
+    "local_file": "[paths]\nobsidian_vault = \"/v/n\"\n\n[scraper]\nmax_workers = 6\ndelay = 2.5\n",
+    "reloaded": {
+      "database_path": "<ROOT>/novels.db",
+      "delay": 2.5,
+      "max_retries": 3,
+      "max_workers": 6,
+      "obsidian_vault": "/v/n",
+      "staging_dir": "<ROOT>/novels_obsidian"
+    }
+  },
+  "raindrop": {
+    "after_set": {
+      "database_path": "<ROOT>/raindrop.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "medium_domains": [],
+      "obsidian_vault": "/v/r",
+      "route_medium": false,
+      "staging_dir": "<ROOT>/raindrop_obsidian",
+      "test_token": "TOK"
+    },
+    "base_override": {
+      "database_path": "<ROOT>/raindrop.db",
+      "delay": 7.5,
+      "max_retries": 3,
+      "max_workers": 2,
+      "medium_domains": [],
+      "obsidian_vault": "",
+      "route_medium": true,
+      "staging_dir": "<ROOT>/stg",
+      "test_token": ""
+    },
+    "defaults": {
+      "database_path": "<ROOT>/raindrop.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "medium_domains": [],
+      "obsidian_vault": "",
+      "route_medium": true,
+      "staging_dir": "<ROOT>/raindrop_obsidian",
+      "test_token": ""
+    },
+    "local_file": "[raindrop]\nobsidian_vault = \"/v/r\"\ntest_token = \"TOK\"\nroute_medium = false\n",
+    "reloaded": {
+      "database_path": "<ROOT>/raindrop.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "medium_domains": [],
+      "obsidian_vault": "/v/r",
+      "route_medium": false,
+      "staging_dir": "<ROOT>/raindrop_obsidian",
+      "test_token": "TOK"
+    }
+  },
+  "snowflake": {
+    "after_set": {
+      "database_path": "<ROOT>/snowflake.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 3,
+      "obsidian_vault": "/v/s",
+      "staging_dir": "<ROOT>/snowflake_obsidian"
+    },
+    "base_override": {
+      "database_path": "<ROOT>/snowflake.db",
+      "delay": 7.5,
+      "max_retries": 3,
+      "max_workers": 2,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/stg"
+    },
+    "defaults": {
+      "database_path": "<ROOT>/snowflake.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 4,
+      "obsidian_vault": "",
+      "staging_dir": "<ROOT>/snowflake_obsidian"
+    },
+    "local_file": "[snowflake]\nobsidian_vault = \"/v/s\"\nmax_workers = 3\n",
+    "reloaded": {
+      "database_path": "<ROOT>/snowflake.db",
+      "delay": 1.0,
+      "max_retries": 3,
+      "max_workers": 3,
+      "obsidian_vault": "/v/s",
+      "staging_dir": "<ROOT>/snowflake_obsidian"
+    }
+  }
+}

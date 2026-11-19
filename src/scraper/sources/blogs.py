@@ -23,12 +23,12 @@ import json
 import time
 import signal
 import shutil
-import tomllib
 import argparse
 import threading
 from pathlib import Path
 
-from scraper.paths import PROJECT_ROOT, resolve_path
+from scraper.core.config import SectionConfig
+from scraper.paths import resolve_path
 from datetime import datetime
 from xml.etree import ElementTree
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -42,8 +42,10 @@ from bs4 import BeautifulSoup
 # Configuration
 # =============================================================================
 
-class Config:
+class Config(SectionConfig):
     """Configuration manager for blog scraper (reads [blogs] section from TOML)"""
+
+    SECTION = 'blogs'
 
     DEFAULT_CONFIG = {
         'blogs': {
@@ -55,78 +57,6 @@ class Config:
             'max_workers': 4,
         }
     }
-
-    def __init__(self, config_dir=None):
-        self.config_dir = Path(config_dir) if config_dir else PROJECT_ROOT
-        self.config_file = self.config_dir / 'config.toml'
-        self.local_config_file = self.config_dir / 'config.local.toml'
-        self._config = None
-
-    def load(self):
-        """Load configuration from TOML files"""
-        config = {}
-        for key, val in self.DEFAULT_CONFIG.items():
-            config[key] = val.copy() if isinstance(val, dict) else val
-
-        if self.config_file.exists():
-            with open(self.config_file, 'rb') as f:
-                base = tomllib.load(f)
-                self._merge_config(config, base)
-
-        if self.local_config_file.exists():
-            with open(self.local_config_file, 'rb') as f:
-                local = tomllib.load(f)
-                self._merge_config(config, local)
-
-        self._config = config
-        return config
-
-    def _merge_config(self, base, override):
-        """Deep merge override into base"""
-        for key, value in override.items():
-            if key in base and isinstance(base[key], dict) and isinstance(value, dict):
-                self._merge_config(base[key], value)
-            else:
-                base[key] = value
-
-    def get(self, key, default=None):
-        """Get a config value from [blogs] section"""
-        if self._config is None:
-            self.load()
-        return self._config.get('blogs', {}).get(key, default)
-
-    def set(self, key, value):
-        """Set a config value in local config [blogs] section"""
-        local_config = {}
-        if self.local_config_file.exists():
-            with open(self.local_config_file, 'rb') as f:
-                local_config = tomllib.load(f)
-
-        if 'blogs' not in local_config:
-            local_config['blogs'] = {}
-        local_config['blogs'][key] = value
-
-        self._write_toml(self.local_config_file, local_config)
-        self._config = None
-        self.load()
-
-    def _write_toml(self, path, config):
-        """Write config dict to TOML file"""
-        lines = []
-        for section, values in config.items():
-            if isinstance(values, dict):
-                lines.append(f'[{section}]')
-                for key, value in values.items():
-                    if isinstance(value, str):
-                        lines.append(f'{key} = "{value}"')
-                    elif isinstance(value, bool):
-                        lines.append(f'{key} = {str(value).lower()}')
-                    else:
-                        lines.append(f'{key} = {value}')
-                lines.append('')
-
-        with open(path, 'w') as f:
-            f.write('\n'.join(lines))
 
     @property
     def staging_dir(self):
