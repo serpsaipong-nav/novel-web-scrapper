@@ -322,6 +322,9 @@ launchctl load ~/Library/LaunchAgents/com.scraper.sync.plist
 # DISCORD_WEBHOOK_URL="https://discord.com/api/webhooks/..."
 ```
 
+### Status values
+`synced` (new chapters downloaded and moved), `no_new`, `done` (other pipelines), `partial` (some novels failed, e.g. `15 of 16 novels failed`), `failed`, `config_error`. A novel whose chapter list can't be fetched counts as failed, never as `no_new`; novels with no URL are skipped, not failed. `scraper novels sync` ends with `SYNC_SUMMARY ...` / `SYNC_FAILED ...` lines that `scripts/sync_all.sh` reads (covered by `tests/test_sync_reporting.py`).
+
 ### Logs
 | File | Contents |
 |------|----------|

@@ -70,6 +70,7 @@ status_icon() {
   case "$1" in
     synced|done)  echo -e "${GREEN}✓${RESET}" ;;
     no_new)       echo -e "${YELLOW}–${RESET}" ;;
+    partial)      echo -e "${YELLOW}!${RESET}" ;;
     config_error) echo -e "${RED}!${RESET}" ;;
     "")           echo -e "${DIM}…${RESET}" ;;
     *)            echo -e "${RED}✗${RESET}" ;;
@@ -77,32 +78,45 @@ status_icon() {
 }
 
 format_status() {
-  local label=$1 status=$2 elapsed=$3 icon color status_text
+  local label=$1 status=$2 elapsed=$3 detail=$4 icon color status_text
   case "$status" in
     synced)       icon="✓"; color="$GREEN"; status_text="synced" ;;
     done)         icon="✓"; color="$GREEN"; status_text="done" ;;
     no_new)       icon="–"; color="$YELLOW"; status_text="no new chapters" ;;
+    partial)      icon="!"; color="$YELLOW"; status_text="partial" ;;
     config_error) icon="!"; color="$RED";   status_text="missing config" ;;
     *)            icon="✗"; color="$RED";   status_text="failed" ;;
   esac
-  printf "  ${color}${icon}${RESET}  %-12s ${color}%-18s${RESET} ${DIM}%ss${RESET}\n" \
-    "$label" "$status_text" "${elapsed:-?}"
+  printf "  ${color}${icon}${RESET}  %-12s ${color}%-18s${RESET} ${DIM}%ss${RESET}  %s\n" \
+    "$label" "$status_text" "${elapsed:-?}" "$detail"
 }
 
 # --- Pipeline functions ---
 
 run_novels() {
-  # sync fetches each chapter list once and skips novels with nothing new,
-  # so no separate `check` pass is needed
-  local start=$SECONDS
+  # sync fetches each chapter list once and skips novels with nothing new, so no separate
+  # `check` pass is needed. It ends with "SYNC_SUMMARY attempted=N ... failed=M"; a novel whose
+  # chapter list could not be fetched counts as failed, never as "no new chapters".
+  local start=$SECONDS new=false attempted failed
   : > "$NOVELS_OUT"
   if run_step "$NOVELS_OUT" uv run scraper novels sync --all; then
-    if grep -q "^Found [0-9]* new chapters" "$NOVELS_OUT"; then
-      if run_step "$NOVELS_OUT" uv run scraper novels move --all; then
-        echo "STATUS:synced" >> "$NOVELS_OUT"
-      else
+    grep -q "^Found [0-9]* new chapters" "$NOVELS_OUT" && new=true
+    attempted=$(sed -n 's/^SYNC_SUMMARY attempted=\([0-9]*\).*/\1/p' "$NOVELS_OUT" | tail -1)
+    failed=$(sed -n 's/^SYNC_SUMMARY .* failed=\([0-9]*\).*/\1/p' "$NOVELS_OUT" | tail -1)
+    if [ "$new" = true ] && ! run_step "$NOVELS_OUT" uv run scraper novels move --all; then
+      echo "STATUS:failed" >> "$NOVELS_OUT"
+    elif [ -z "$attempted" ]; then
+      echo "DETAIL:no sync summary in output" >> "$NOVELS_OUT"
+      echo "STATUS:failed" >> "$NOVELS_OUT"
+    elif [ "${failed:-0}" -gt 0 ]; then
+      echo "DETAIL:${failed} of ${attempted} novels failed" >> "$NOVELS_OUT"
+      if [ "$failed" -ge "$attempted" ]; then
         echo "STATUS:failed" >> "$NOVELS_OUT"
+      else
+        echo "STATUS:partial" >> "$NOVELS_OUT"
       fi
+    elif [ "$new" = true ]; then
+      echo "STATUS:synced" >> "$NOVELS_OUT"
     else
       echo "STATUS:no_new" >> "$NOVELS_OUT"
     fi
@@ -241,8 +255,9 @@ TOTAL_ELAPSED=$(( SECONDS - TOTAL_START ))
 summary=""
 while IFS=: read -r label outfile; do
   st=$(grep "^STATUS:" "$outfile" | cut -d: -f2)
+  dt=$(grep "^DETAIL:" "$outfile" | head -1 | cut -d: -f2-)
   [ -n "$summary" ] && summary+=" | "
-  summary+="${label}: ${st:-failed}"
+  summary+="${label}: ${st:-failed}${dt:+ ($dt)}"
 done < "$MANIFEST"
 log "$summary"
 
@@ -250,7 +265,8 @@ if [ "$INTERACTIVE" = true ]; then
   while IFS=: read -r label outfile; do
     st=$(grep "^STATUS:" "$outfile" | cut -d: -f2)
     el=$(grep "^ELAPSED:" "$outfile" | cut -d: -f2)
-    format_status "$label" "${st:-failed}" "$el"
+    dt=$(grep "^DETAIL:" "$outfile" | head -1 | cut -d: -f2-)
+    format_status "$label" "${st:-failed}" "$el" "$dt"
   done < "$MANIFEST"
   print ""
   print "${DIM}Done in ${TOTAL_ELAPSED}s — logged to data/logs/sync.log${RESET}"

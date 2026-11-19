@@ -154,12 +154,18 @@ class NovelManager:
         for novel in novels:
             by_site.setdefault(novel['site'], []).append(novel)
 
+        results = []
+        results_lock = threading.Lock()
+
         def sync_site(site_novels):
             for novel in site_novels:
                 try:
-                    self._sync_single_novel(novel, parallel)
+                    outcome = self._sync_single_novel(novel, parallel)
                 except Exception as e:
                     print(f"Error syncing {novel['name']}: {e}")
+                    outcome = 'error'
+                with results_lock:
+                    results.append((novel['name'], outcome))
 
         with ThreadPoolExecutor(max_workers=len(by_site) or 1) as executor:
             list(executor.map(sync_site, by_site.values()))
@@ -167,12 +173,37 @@ class NovelManager:
         with self.db:
             self.db.conn.execute("CHECKPOINT")
 
+        return self._print_sync_summary(results)
+
+    # Per-novel outcomes of _sync_single_novel. PROBLEM outcomes mean we could not tell
+    # whether the novel is up to date, or some chapters failed; they must never look like "no new".
+    PROBLEM_OUTCOMES = {
+        'fetch_failed': 'chapter list could not be fetched',
+        'error': 'unexpected error',
+        'partial': 'some chapters failed to download',
+    }
+
+    def _print_sync_summary(self, results):
+        """Print greppable summary lines (scripts/sync_all.sh reads them) and return the counts."""
+        counts = {}
+        for _, outcome in results:
+            counts[outcome] = counts.get(outcome, 0) + 1
+        problems = [(name, outcome) for name, outcome in results if outcome in self.PROBLEM_OUTCOMES]
+        skipped = counts.get('skipped', 0)           # novels with no usable URL; not a failure
+        attempted = len(results) - skipped
+        print(f"\nSYNC_SUMMARY attempted={attempted} synced={counts.get('synced', 0)} "
+              f"no_new={counts.get('no_new', 0)} failed={len(problems)} skipped={skipped}")
+        if problems:
+            print("SYNC_FAILED " + "; ".join(
+                f"{name} ({self.PROBLEM_OUTCOMES[outcome]})" for name, outcome in sorted(problems)))
+        return {'attempted': attempted, 'failed': len(problems), 'skipped': skipped, 'counts': counts}
+
     def _sync_single_novel(self, novel, parallel=True):
         """Sync a single novel"""
         scraper, _ = get_scraper_for_url(novel['url'], self.config)
         if not scraper:
             print(f"Error: No scraper for {novel['name']}")
-            return
+            return 'skipped'
 
         print(f"\n{'='*60}")
         print(f"Syncing: {novel['name']}")
@@ -182,7 +213,7 @@ class NovelManager:
         chapters = scraper.get_chapter_list(novel['slug'])
         if not chapters:
             print("Failed to fetch chapter list")
-            return
+            return 'fetch_failed'
 
         # Find chapters not downloaded yet (including gaps left by earlier failures)
         with self.db:
@@ -194,7 +225,7 @@ class NovelManager:
 
         if not new_chapters:
             print("No new chapters")
-            return
+            return 'no_new'
 
         print(f"Found {len(new_chapters)} new chapters ({new_chapters[0]['num']} to {new_chapters[-1]['num']})")
 
@@ -221,6 +252,7 @@ class NovelManager:
                                  successful, status)
 
         print(f"\nComplete: {successful} downloaded, {failed} failed")
+        return 'partial' if failed else 'synced'
 
     DB_BATCH = 50
 
