@@ -290,7 +290,7 @@ src/scraper/
   cli.py            # `scraper <source> <command>` entry point
   paths.py          # PROJECT_ROOT, resolve_path/stored_path (nothing depends on the cwd)
   core/             # shared: config (TOML layering), db, http session, markdown (tables + HTML walker), obsidian (vault copy)
-  sources/<source>/ # one package per source: config, db, client, manager, cli (novels/docs add sites/)
+  sources/<source>/ # one package per source: config, db, manager, cli + client (or base/registry/sites for novels and docs)
 tests/              # pytest: golden markdown snapshots, config, vault move, paths
 scripts/sync_all.sh # daily pipeline (reads [sync] in config.toml)
 launchd/            # macOS schedule (com.scraper.sync.plist, 2 AM daily)

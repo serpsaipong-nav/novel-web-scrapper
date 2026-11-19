@@ -357,7 +357,7 @@ src/scraper/
   cli.py            # `scraper <source> <command>` entry point
   paths.py          # PROJECT_ROOT, resolve_path/stored_path (nothing depends on the cwd)
   core/             # shared: config (TOML layering), db, http session, markdown (tables + HTML walker), obsidian (vault copy)
-  sources/<source>/ # one package per source: config, db, client, manager, cli (novels/docs add sites/)
+  sources/<source>/ # one package per source: config, db, manager, cli + client (or base/registry/sites for novels and docs)
 tests/              # pytest: golden markdown snapshots, config, vault move, paths
 scripts/sync_all.sh # daily pipeline (reads [sync] in config.toml)
 launchd/            # macOS schedule (com.scraper.sync.plist, 2 AM daily)
@@ -374,6 +374,7 @@ Notes for changes:
 - Paths in config are relative to the project root (see `paths.py`), never the cwd. DB `file_path` values are stored project-relative (`stored_path`) and read back with `resolve_path`.
 - Goal: shared behaviour lives in `core/`; per-source modules hold only source-specific parsing and routing.
 - Shared in `core/`: config, DB connect, HTTP session, vault copy/filename sanitizing, table conversion (lxml parse, own-cells-only, column cap), and the HTML walker used by blogs/medium/raindrop.
+- Parsing note: the shared converters parse with lxml, which besides fixing tables also repairs unclosed `<p>`/`<li>` (previously merged into one item) and drops head-only tags such as `<title>` from fragments.
 - Still duplicated per source (differences are real, or extraction is untested): frontmatter writing in `_save_post`, the `_scrape_parallel`/`_scrape_sequential` loops, status/list output, and the snowflake and docs HTML walkers (extra skip lists, `data:` images, nav stripping).
 - After splitting modules, run `uv run --with pyflakes python -m pyflakes src/scraper | grep undefined` — unit tests don't exercise scrape paths, and this caught a cross-module `NameError`.
 - HTML→markdown converters are pinned by golden snapshots in `tests/golden/`; update them deliberately (`UPDATE_GOLDEN=1` for the config snapshot).
