@@ -29,7 +29,7 @@ from pathlib import Path
 
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
-from scraper.paths import resolve_path
+from scraper.paths import resolve_path, stored_path
 from datetime import datetime
 from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -1460,7 +1460,7 @@ class RaindropManager:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write('\n'.join(body_parts))
 
-        return str(filepath)
+        return stored_path(filepath)
 
     def list_bookmarks(self, status=None, json_output=False):
         """List bookmarks"""
@@ -1526,7 +1526,7 @@ class RaindropManager:
         moved_ids = []
         kept = 0
         for bm in bookmarks:
-            src_file = Path(bm['file_path'])
+            src_file = Path(resolve_path(bm['file_path']))
             if src_file.exists():
                 # Route YouTube files to YouTube subfolder, others to Raindrop
                 subfolder = 'YouTube' if '/YouTube/' in bm['file_path'] else 'Raindrop'

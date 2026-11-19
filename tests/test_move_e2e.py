@@ -43,3 +43,32 @@ def test_move_never_overwrites_user_edited_vault_file(tmp_path, capsys):
     assert (vault / "Snowflake" / "Post One (new).md").read_text() == "fresh download"
     assert _in_obsidian(mgr) is True
     assert "1 existing vault file(s) kept" in capsys.readouterr().out
+
+
+def test_docs_move_preserves_directory_structure_for_legacy_relative_rows(tmp_path, monkeypatch):
+    """Regression: DB rows store project-relative paths ('docs_obsidian/...'); with staging_dir resolved
+    to an absolute path, nested doc paths must still be kept (not flattened) and existing files kept."""
+    import scraper.paths as paths
+    monkeypatch.setattr(paths, "PROJECT_ROOT", tmp_path)          # resolve_path anchors here, not the cwd
+    mod = load_source("docs")
+    note = tmp_path / "stage" / "Snowflake" / "user-guide" / "intro.md"
+    note.parent.mkdir(parents=True)
+    note.write_text("fresh")
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (tmp_path / "config.local.toml").write_text(
+        f'[docs]\ndatabase = "d.db"\nstaging_dir = "stage"\nobsidian_vault = "{vault}"\n')
+    mgr = mod.DocsManager(mod.Config(config_dir=tmp_path))
+    with mgr.db:
+        mgr.db.add_page("snowflake", "user-guide/intro", "https://example.com/intro", title="Intro")
+        mgr.db.conn.execute("UPDATE doc_pages SET status='downloaded', file_path=? WHERE slug='user-guide/intro'",
+                            ["stage/Snowflake/user-guide/intro.md"])           # legacy relative form
+    edited = vault / "Snowflake" / "user-guide" / "intro.md"
+    edited.parent.mkdir(parents=True)
+    edited.write_text("my edit")
+
+    mgr.move_to_obsidian()
+
+    assert edited.read_text() == "my edit"
+    assert (vault / "Snowflake" / "user-guide" / "intro (new).md").read_text() == "fresh"
+    assert not (vault / "Snowflake" / "intro.md").exists()      # not flattened

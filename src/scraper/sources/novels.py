@@ -30,7 +30,7 @@ from urllib.parse import urlparse
 from pathlib import Path
 
 from scraper.core.config import ConfigStore
-from scraper.paths import resolve_path
+from scraper.paths import resolve_path, stored_path
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -1478,7 +1478,7 @@ class NovelManager:
         if rows:
             with self.db:
                 for chapter_num, title, filepath, char_count in rows:
-                    self.db.add_chapter(novel['id'], chapter_num, title, filepath, char_count)
+                    self.db.add_chapter(novel['id'], chapter_num, title, stored_path(filepath), char_count)
             rows.clear()
 
     def _download_parallel(self, scraper, novel, chapters):
@@ -1543,7 +1543,7 @@ class NovelManager:
             if content:
                 filepath, char_count = scraper.save_chapter(novel['name'], chapter['num'], title, content)
                 with self.db:
-                    self.db.add_chapter(novel['id'], chapter['num'], title, filepath, char_count)
+                    self.db.add_chapter(novel['id'], chapter['num'], title, stored_path(filepath), char_count)
                 print(f"OK ({char_count} chars)")
                 downloaded.append(chapter['num'])
             else:
@@ -1607,7 +1607,7 @@ class NovelManager:
         moved = []
         for chapter in chapters:
             if chapter['file_path']:
-                src_file = Path(chapter['file_path'])
+                src_file = Path(resolve_path(chapter['file_path']))
                 if src_file.exists():
                     dst_file = dst_dir / src_file.name
                     shutil.copy2(src_file, dst_file)
@@ -1694,7 +1694,7 @@ class NovelManager:
                 if novel:
                     for num in chapter_nums:
                         filepath = str(novel_dir / f"{num:04d} - {novel_name}.md")
-                        self.db.add_chapter(novel['id'], num, None, filepath, None)
+                        self.db.add_chapter(novel['id'], num, None, stored_path(filepath), None)
                         self.db.mark_chapters_moved(novel['id'], [num])
                     imported_chapters += len(chapter_nums)
 

@@ -28,7 +28,7 @@ from pathlib import Path
 
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
-from scraper.paths import resolve_path
+from scraper.paths import resolve_path, stored_path
 from datetime import datetime
 from xml.etree import ElementTree
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -1105,7 +1105,7 @@ class SnowflakeManager:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write('\n'.join(body_parts))
 
-        return str(filepath)
+        return stored_path(filepath)
 
     def list_posts(self, status=None, json_output=False):
         """List blog posts"""
@@ -1168,7 +1168,7 @@ class SnowflakeManager:
         moved_slugs = []
         kept = 0
         for post in posts:
-            src_file = Path(post['file_path'])
+            src_file = Path(resolve_path(post['file_path']))
             if src_file.exists():
                 outcome = copy_into_vault(src_file, obsidian_path / 'Snowflake' / src_file.name)
                 kept += outcome == KEPT_EXISTING

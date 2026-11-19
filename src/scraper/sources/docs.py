@@ -29,7 +29,7 @@ from pathlib import Path
 
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault
-from scraper.paths import resolve_path
+from scraper.paths import resolve_path, stored_path
 from datetime import datetime
 from urllib.parse import urlparse, urljoin
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -2008,7 +2008,7 @@ class DocsManager:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write('\n'.join(body_parts))
 
-        return str(filepath)
+        return stored_path(filepath)
 
     def list_pages(self, site=None, status=None, json_output=False):
         """List documentation pages"""
@@ -2089,7 +2089,7 @@ class DocsManager:
             moved_count = 0
             kept = 0
             for page in pages:
-                src_file = Path(page['file_path'])
+                src_file = Path(resolve_path(page['file_path']))
                 if not src_file.exists():
                     continue
 
