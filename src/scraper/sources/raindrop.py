@@ -28,6 +28,7 @@ import threading
 from pathlib import Path
 
 from scraper.core.markdown import MarkdownTableMixin, parse_fragment
+from scraper.core.http import make_session
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
@@ -363,14 +364,7 @@ class RaindropScraper(MarkdownTableMixin):
     ]
 
     def __init__(self, token, extra_medium_domains=None):
-        self.session = requests.Session()
-        self.session.headers.update({
-            'Authorization': f'Bearer {token}',
-            'User-Agent': (
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-                'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            ),
-        })
+        self.session = make_session(Authorization=f'Bearer {token}')
         self.medium_domains = set(self.DEFAULT_MEDIUM_DOMAINS)
         if extra_medium_domains:
             self.medium_domains.update(extra_medium_domains)

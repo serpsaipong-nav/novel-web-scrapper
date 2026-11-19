@@ -28,6 +28,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 
 from scraper.core.markdown import MarkdownTableMixin
+from scraper.core.http import make_session
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault
@@ -322,13 +323,7 @@ class BaseSiteScraper(MarkdownTableMixin, ABC):
 
 
     def __init__(self):
-        self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': (
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-                'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            ),
-        })
+        self.session = make_session()
 
     @abstractmethod
     def discover_pages(self):

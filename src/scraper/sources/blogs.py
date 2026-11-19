@@ -27,6 +27,7 @@ import threading
 from pathlib import Path
 
 from scraper.core.markdown import MarkdownTableMixin, parse_fragment
+from scraper.core.http import make_session
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
@@ -313,13 +314,7 @@ class DatabricksBlogScraper(MarkdownTableMixin):
     BLOG_SITEMAP_KEYWORDS = ['en-blog-assets', 'blog-legacy-assets']
 
     def __init__(self):
-        self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': (
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-                'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            ),
-        })
+        self.session = make_session()
 
     # -------------------------------------------------------------------------
     # Sitemap discovery

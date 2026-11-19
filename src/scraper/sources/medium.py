@@ -29,6 +29,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from scraper.core.markdown import MarkdownTableMixin, parse_fragment
+from scraper.core.http import make_session
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
@@ -353,13 +354,7 @@ class MediumScraper(MarkdownTableMixin):
         self.sid = sid
         self.uid = uid
         self.authenticated = bool(sid and uid)
-        self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': (
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-                'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            ),
-        })
+        self.session = make_session()
         if sid:
             self.session.cookies.set('sid', sid, domain='.medium.com')
         if uid:

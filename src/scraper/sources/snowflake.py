@@ -27,6 +27,7 @@ import threading
 from pathlib import Path
 
 from scraper.core.markdown import MarkdownTableMixin
+from scraper.core.http import make_session
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
@@ -292,15 +293,7 @@ class SnowflakeScraper(MarkdownTableMixin):
     BASE_URL = 'https://www.snowflake.com'
 
     def __init__(self):
-        self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': (
-                'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) '
-                'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            ),
-            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-            'Accept-Language': 'en-US,en;q=0.5',
-        })
+        self.session = make_session(**{'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'Accept-Language': 'en-US,en;q=0.5'})
 
     # -------------------------------------------------------------------------
     # Sitemap discovery
