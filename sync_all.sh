@@ -93,9 +93,9 @@ run_novels() {
   # so no separate `check` pass is needed
   local start=$SECONDS
   : > "$NOVELS_OUT"
-  if run_step "$NOVELS_OUT" uv run python scrape_novels.py sync --all; then
+  if run_step "$NOVELS_OUT" uv run scraper novels sync --all; then
     if grep -q "^Found [0-9]* new chapters" "$NOVELS_OUT"; then
-      if run_step "$NOVELS_OUT" uv run python scrape_novels.py move --all; then
+      if run_step "$NOVELS_OUT" uv run scraper novels move --all; then
         echo "STATUS:synced" >> "$NOVELS_OUT"
       else
         echo "STATUS:failed" >> "$NOVELS_OUT"
@@ -113,9 +113,9 @@ run_novels() {
 
 run_blogs() {
   local start=$SECONDS
-  if run_step "$BLOGS_OUT" uv run python scrape_blogs.py discover && \
-     run_step "$BLOGS_OUT" uv run python scrape_blogs.py scrape --parallel && \
-     run_step "$BLOGS_OUT" uv run python scrape_blogs.py move --all; then
+  if run_step "$BLOGS_OUT" uv run scraper blogs discover && \
+     run_step "$BLOGS_OUT" uv run scraper blogs scrape --parallel && \
+     run_step "$BLOGS_OUT" uv run scraper blogs move --all; then
     echo "STATUS:done" >> "$BLOGS_OUT"
   elif grep -q "^CONFIG_ERROR" "$BLOGS_OUT"; then
     echo "STATUS:config_error" >> "$BLOGS_OUT"
@@ -127,9 +127,9 @@ run_blogs() {
 
 run_medium() {
   local start=$SECONDS
-  if run_step "$MEDIUM_OUT" uv run python scrape_medium.py discover && \
-     run_step "$MEDIUM_OUT" uv run python scrape_medium.py scrape --parallel && \
-     run_step "$MEDIUM_OUT" uv run python scrape_medium.py move --all; then
+  if run_step "$MEDIUM_OUT" uv run scraper medium discover && \
+     run_step "$MEDIUM_OUT" uv run scraper medium scrape --parallel && \
+     run_step "$MEDIUM_OUT" uv run scraper medium move --all; then
     echo "STATUS:done" >> "$MEDIUM_OUT"
   elif grep -q "^CONFIG_ERROR" "$MEDIUM_OUT"; then
     echo "STATUS:config_error" >> "$MEDIUM_OUT"
@@ -141,9 +141,9 @@ run_medium() {
 
 run_raindrop() {
   local start=$SECONDS
-  if run_step "$RAINDROP_OUT" uv run python scrape_raindrop.py discover && \
-     run_step "$RAINDROP_OUT" uv run python scrape_raindrop.py scrape --parallel && \
-     run_step "$RAINDROP_OUT" uv run python scrape_raindrop.py move --all; then
+  if run_step "$RAINDROP_OUT" uv run scraper raindrop discover && \
+     run_step "$RAINDROP_OUT" uv run scraper raindrop scrape --parallel && \
+     run_step "$RAINDROP_OUT" uv run scraper raindrop move --all; then
     echo "STATUS:done" >> "$RAINDROP_OUT"
   elif grep -q "^CONFIG_ERROR" "$RAINDROP_OUT"; then
     echo "STATUS:config_error" >> "$RAINDROP_OUT"
@@ -155,9 +155,9 @@ run_raindrop() {
 
 run_snowflake() {
   local start=$SECONDS
-  if run_step "$SNOWFLAKE_OUT" uv run python scrape_snowflake.py discover && \
-     run_step "$SNOWFLAKE_OUT" uv run python scrape_snowflake.py scrape --parallel && \
-     run_step "$SNOWFLAKE_OUT" uv run python scrape_snowflake.py move --all; then
+  if run_step "$SNOWFLAKE_OUT" uv run scraper snowflake discover && \
+     run_step "$SNOWFLAKE_OUT" uv run scraper snowflake scrape --parallel && \
+     run_step "$SNOWFLAKE_OUT" uv run scraper snowflake move --all; then
     echo "STATUS:done" >> "$SNOWFLAKE_OUT"
   elif grep -q "^CONFIG_ERROR" "$SNOWFLAKE_OUT"; then
     echo "STATUS:config_error" >> "$SNOWFLAKE_OUT"

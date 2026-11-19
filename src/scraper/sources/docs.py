@@ -28,6 +28,8 @@ import argparse
 import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
+
+from scraper.paths import PROJECT_ROOT, resolve_path
 from datetime import datetime
 from urllib.parse import urlparse, urljoin
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -59,7 +61,7 @@ class Config:
     }
 
     def __init__(self, config_dir=None):
-        self.config_dir = Path(config_dir) if config_dir else Path.cwd()
+        self.config_dir = Path(config_dir) if config_dir else PROJECT_ROOT
         self.config_file = self.config_dir / 'config.toml'
         self.local_config_file = self.config_dir / 'config.local.toml'
         self._config = None
@@ -140,7 +142,7 @@ class Config:
 
     @property
     def staging_dir(self):
-        return self.get('staging_dir', 'docs_obsidian')
+        return resolve_path(self.get('staging_dir', 'docs_obsidian'))
 
     @property
     def obsidian_vault(self):
@@ -148,7 +150,7 @@ class Config:
 
     @property
     def database_path(self):
-        return self.get('database', 'docs.db')
+        return resolve_path(self.get('database', 'docs.db'))
 
     @property
     def delay(self):
