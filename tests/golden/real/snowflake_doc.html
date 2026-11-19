@@ -1,0 +1,261 @@
+<article data-testid="article-content"><section data-section="preamble">
+<!-- -->
+<section data-section="preamble">
+<a id="provider-basic-information"></a>
+<a id="standard-listing-auto-fulfillment-ui"></a>
+<a id="manually-replicate-the-data"></a>
+<a id="provider"></a>
+<a id="private-listing"></a>
+<a id="about-listing-consumers"></a></section>
+</section><section data-section="__title"><h1 id="snowflake-key-concepts-and-architecture">Snowflake key concepts and architecture<a class="headerlink" data-nosnippet="" href="#snowflake-key-concepts-and-architecture">¶</a></h1>
+<p>Snowflake is powered by an advanced data platform that is provided to you as a self-managed
+service. Snowflake’s data platform brings together data storage, processing, and analytic solutions
+that are faster, easier to use, and far more flexible than traditional offerings.</p>
+<p>Snowflake combines a completely new SQL query engine with an innovative architecture that is
+natively designed for the cloud. It offers full enterprise analytic database functionality,
+and unique features and capabilities.</p>
+</section><section data-section="data-platform-as-a-self-managed-service"><h2 id="data-platform-as-a-self-managed-service">Data platform as a self-managed service<a class="headerlink" data-nosnippet="" href="#data-platform-as-a-self-managed-service">¶</a></h2>
+<p>As a <em>self-managed service</em>, Snowflake has the following advantages:</p>
+<ul>
+<li>There is no hardware (virtual or physical) for you to select, install, configure, or manage.</li>
+<li>There is virtually no software for you to install, configure, or manage.</li>
+<li>Ongoing maintenance, management, upgrades, and tuning are handled by Snowflake.</li>
+</ul>
+<p>Snowflake uses public cloud infrastructure to host virtual compute instances and persistent data storage.
+Snowflake manages software updates and infrastructure so you don’t have to. You can’t install and run Snowflake
+locally or on private cloud infrastructures, whether on-premises or hosted.</p>
+<a id="label-snowflake-architecture"></a>
+</section><section data-section="snowflake-architecture"><h2 id="snowflake-architecture">Snowflake architecture<a class="headerlink" data-nosnippet="" href="#snowflake-architecture">¶</a></h2>
+<p>Snowflake’s architecture is a hybrid of traditional shared-disk and shared-nothing database architectures.
+Similar to shared-disk architectures, Snowflake uses a central data repository for persisted data that is
+accessible from all compute nodes in the platform. But similar to shared-nothing architectures, Snowflake
+processes queries using massively parallel processing (MPP) compute clusters, where each node in the cluster
+stores a portion of the entire data set locally. This hybrid architecture, which is shown in the following diagram,
+offers the data management simplicity of a shared-disk architecture, but with the performance and scale-out benefits
+of a shared-nothing architecture:</p>
+<!-- -->
+<figure class="figure"><img alt="Snowflake architecture overview" class="" loading="lazy" src="/static/images/architecture-overview.png"/></figure>
+<p>Snowflake’s unique architecture has the following key layers:</p>
+<ul>
+<li><a href="#label-intro-key-concepts-storage">Database storage</a></li>
+<li><a href="#label-intro-key-concepts-compute">Compute</a></li>
+<li><a href="#label-intro-key-concepts-cloud-services">Cloud services</a></li>
+</ul>
+<a id="label-intro-key-concepts-storage"></a>
+<h3 id="database-storage">Database storage<a class="headerlink" data-nosnippet="" href="#database-storage">¶</a></h3>
+<p>Snowflake supports the following kinds of data:</p>
+<ul>
+<li><em>Structured data</em> — such as rows and columns in a table — follows a strict tabular schema.</li>
+<li><em>Semi-structured data</em> — such as a JSON file or an XML file — has a flexible schema.</li>
+<li><em>Unstructured data</em> — such as a document, image, or audio file — has no inherent schema.</li>
+</ul>
+<p>Snowflake supports several types of tables for data storage, including the following table types:</p>
+<ul>
+<li><a href="#label-intro-key-concepts-storage-snowflake-tables">Snowflake tables</a></li>
+<li><a href="#label-intro-key-concepts-storage-iceberg-tables">Apache Iceberg™ tables</a></li>
+<li><a href="#label-intro-key-concepts-storage-hybrid-tables">Hybrid tables</a></li>
+</ul>
+<a id="label-intro-key-concepts-storage-snowflake-tables"></a>
+<h4 id="snowflake-tables">Snowflake tables<a class="headerlink" data-nosnippet="" href="#snowflake-tables">¶</a></h4>
+<p>When data is loaded into a Snowflake table, Snowflake reorganizes that data into its internally optimized,
+compressed, columnar format. Snowflake stores this optimized data in cloud storage. Snowflake tables
+are ideal for data warehouses.</p>
+<p>Snowflake manages all aspects of how this data is stored — including the organization, file size,
+structure, compression, metadata, and statistics. All data in Snowflake tables is automatically divided
+into <em>micro-partitions</em>, which are contiguous units of storage. Micro-partitions improve efficiency and
+provide other benefits.</p>
+<p>You can use Snowflake tables to store structured and semi-structured data. You can also use the
+<a href="/sql-reference/data-types-unstructured#label-data-types-file">FILE data type</a> for unstructured data.</p>
+<p>For more information about Snowflake tables, see <a href="/user-guide/tables-micro-partitions">Understanding Snowflake Table Structures</a>.</p>
+<a id="label-intro-key-concepts-storage-iceberg-tables"></a>
+<h4 id="apache-iceberg-tables">Apache Iceberg™ tables<a class="headerlink" data-nosnippet="" href="#apache-iceberg-tables">¶</a></h4>
+<p>Apache Iceberg™ tables for Snowflake combine the performance and query semantics of typical
+Snowflake tables with external cloud storage that you manage. They are
+ideal for existing data lakes and data lakehouses that you can’t, or choose not to, store in Snowflake.</p>
+<p>Iceberg tables store their data and metadata files in an external cloud storage location; for example,
+Amazon S3, Google Cloud Storage, or Microsoft Azure Storage. The external storage isn’t part of Snowflake.</p>
+<p>You can use Iceberg tables to store structured and semi-structured data.</p>
+<p>For more information, see <a href="/user-guide/tables-iceberg">Apache Iceberg™ tables</a>.</p>
+<a id="label-intro-key-concepts-storage-hybrid-tables"></a>
+<h4 id="hybrid-tables">Hybrid tables<a class="headerlink" data-nosnippet="" href="#hybrid-tables">¶</a></h4>
+<p>Hybrid tables are optimized for low latency and high throughput by using index-based random reads and writes.
+Hybrid tables support row locking and enforce unique and referential integrity constraints, which are
+critical for transactional workloads. You can use a hybrid table along with other Snowflake
+tables and features for <a href="https://www.snowflake.com/en/data-cloud/workloads/unistore/">Unistore workloads</a>
+that bring transactional and analytical data together in a single platform.</p>
+<p>You can use hybrid tables to store structured and semi-structured data.</p>
+<p>For more information, see <a href="/user-guide/tables-hybrid">Hybrid tables</a>.</p>
+<a id="label-intro-key-concepts-compute"></a>
+<h3 id="compute">Compute<a class="headerlink" data-nosnippet="" href="#compute">¶</a></h3>
+<p>A <em>virtual warehouse</em> is a cluster of compute resources in Snowflake. Virtual warehouses process
+SQL statements and, using <a href="/developer-guide/snowpark/index">Snowpark</a>, run code in languages,
+such as Java, Python, and Scala. With
+<a href="/developer-guide/snowpark-connect/snowpark-connect-apache-spark">Snowpark Connect for Spark</a>, you
+can also run Apache Spark™ workloads on virtual warehouses.</p>
+<p>Each virtual warehouse is an independent compute cluster that doesn’t share compute resources with other
+virtual warehouses. As a result, each virtual warehouse has no effect on the performance of other virtual
+warehouses.</p>
+<p>For more information, see <a href="/user-guide/warehouses">Virtual warehouses</a>.</p>
+<a id="label-intro-key-concepts-cloud-services"></a>
+<h3 id="cloud-services">Cloud services<a class="headerlink" data-nosnippet="" href="#cloud-services">¶</a></h3>
+<p>The cloud services layer is a collection of services that coordinate activities across Snowflake. These services
+tie together all of the different components of Snowflake in order to process user requests, from sign-in to query
+dispatch. The cloud services layer also runs on compute instances that are provisioned by Snowflake from the cloud
+provider.</p>
+<p>Services managed in this layer include the following:</p>
+<ul>
+<li><a href="/guides-overview-secure">Security, authentication, and access control</a></li>
+<li><a href="/user-guide/snowflake-horizon">Snowflake Horizon Catalog</a></li>
+<li><a href="/user-guide/intro-cloud-platforms">Infrastructure management with cloud platforms</a></li>
+<li>Metadata management, including the <a href="/sql-reference/snowflake-db">SNOWFLAKE database</a> and the <a href="/sql-reference/info-schema">Snowflake Information Schema</a></li>
+<li><a href="/guides-overview-performance">Query parsing and optimization</a></li>
+<li><a href="/user-guide/intro-compliance">Regulatory compliance</a></li>
+</ul>
+<a id="label-intro-key-concepts-integrated-features"></a>
+</section><section data-section="integrated-features-for-your-workloads"><h2 id="integrated-features-for-your-workloads">Integrated features for your workloads<a class="headerlink" data-nosnippet="" href="#integrated-features-for-your-workloads">¶</a></h2>
+<p>Instead of moving data to different systems so that different teams can complete specific operations and tasks,
+you can bring all of your workloads directly to their data with an integrated set of features.</p>
+<p>These features support the following broad areas of data integration and development:</p>
+<ul>
+<li><a href="#label-intro-key-concepts-cloud-services-data-engineering">Data engineering</a></li>
+<li><a href="#label-intro-key-concepts-cloud-services-analytics">Analytics</a></li>
+<li><a href="#label-intro-key-concepts-cloud-services-ai">AI and ML</a></li>
+<li><a href="#label-intro-key-concepts-cloud-services-applications-and-collaboration">Applications and collaboration</a></li>
+</ul>
+<a id="label-intro-key-concepts-cloud-services-data-engineering"></a>
+<h3 id="data-engineering">Data engineering<a class="headerlink" data-nosnippet="" href="#data-engineering">¶</a></h3>
+<p>Snowflake separates storage and compute, which simplifies some traditional challenges of data engineering,
+such as infrastructure management and performance tuning. Data engineers can focus on implementing pipelines that
+ingest, transform, and deliver data.</p>
+<p>Snowflake provides several ways to ingest data, including the following options:</p>
+<ul>
+<li><a href="/sql-reference/sql/copy-into-table">COPY INTO &lt;table&gt;</a> command — Loads data from files to a table.</li>
+<li><a href="/user-guide/data-load-snowpipe-intro">Snowpipe</a> — Loads data from files as soon as they are available in a stage.</li>
+<li><a href="/user-guide/snowpipe-streaming/data-load-snowpipe-streaming-overview">Snowpipe Streaming</a> — Loads row-level data continuously and with
+low latency, using the Snowflake SDKs or a REST API, directly into Snowflake tables and Snowflake-managed Iceberg tables,
+instead of loading data from files.</li>
+<li><a href="/user-guide/data-integration/openflow/connectors/about-openflow-connectors">Openflow connectors</a> — Ingest data from specific sources
+by using connectors built on Apache NiFi, such as Microsoft Sharepoint and Google Drive.</li>
+<li><a href="https://other-docs.snowflake.com/connectors.html">Snowflake Connectors</a> — Connect from external applications and systems and stream data into Snowflake.</li>
+</ul>
+<p>Snowflake also provides several ways to transform data, including the following options:</p>
+<ul>
+<li><a href="/user-guide/dynamic-tables/overview">Dynamic tables</a> — Define tables that automatically refresh based on target freshness and a query
+that performs data transformations.</li>
+<li><a href="/user-guide/data-pipelines-intro">Streams and tasks</a> — Capture changes made to base objects with streams and
+define tasks to perform data transformations.</li>
+<li><a href="/developer-guide/snowpark/index">Snowpark</a> — Perform more complex transformations by using programming languages,
+such as Python, Java, and Scala.</li>
+<li><a href="/user-guide/data-engineering/dbt-projects-on-snowflake">dbt</a> — Use an open-source data transformation
+tool and framework to define, test, and deploy SQL transformations.</li>
+</ul>
+<p>In addition, <a href="/migrations/snowconvert-docs/overview">SnowConvert AI</a> can ingest and transform data, and
+<a href="/migrations/sma-docs/general/introduction">Snowpark Migration Accelerator</a> can convert code from various platforms
+to Snowflake.</p>
+<p>For more information, see <a href="/user-guide/data-load-overview">Overview of data loading</a>.</p>
+<a id="label-intro-key-concepts-cloud-services-analytics"></a>
+<h3 id="analytics">Analytics<a class="headerlink" data-nosnippet="" href="#analytics">¶</a></h3>
+<p>With Snowflake, you can scale workloads dynamically based on demand, access different types of data — including structured,
+semi-structured, and unstructured — and share data easily. These features let you analyze data stored in Snowflake
+to extract meaningful insights, patterns, and trends for analytical use cases, such as business intelligence or predictive
+modeling.</p>
+<p>Snowflake provides several ways to analyze data, including the following options:</p>
+<ul>
+<li>
+<p>System functions and SQL constructs — Perform calculations and statistical analysis with the following Snowflake system
+functions and SQL constructs:</p>
+<ul>
+<li><a href="/sql-reference/functions-aggregation">Aggregate functions</a> — Summarize data by performing calculations on a set of related rows
+and returning a single value.</li>
+<li><a href="/sql-reference/functions-window">Window functions</a> — Perform calculations on a set of related rows in partitions for
+rolling operations on subsets of the rows in each partition, such as calculating running totals or moving averages.</li>
+<li><a href="/user-guide/queries-cte">Common table expressions (CTEs)</a> — Improve the readability and reusability of
+complex queries, which might perform multiple steps of data transformation.</li>
+</ul>
+</li>
+<li>
+<p><a href="/user-guide/snowflake-cortex/aisql">Cortex AI Functions</a> — Run unstructured analytics on text and images
+with large language models (LLMs) from OpenAI, Anthropic, Meta, Mistral AI, and DeepSeek.</p>
+</li>
+<li>
+<p><a href="/user-guide/views-semantic/overview">Semantic views</a> — Store semantic business concepts directly in the database to
+define business metrics and model business entities and their relationships.</p>
+</li>
+</ul>
+<a id="label-intro-key-concepts-cloud-services-ai"></a>
+<h3 id="ai-and-ml">AI and ML<a class="headerlink" data-nosnippet="" href="#ai-and-ml">¶</a></h3>
+<p>Snowflake simplifies the use of artificial intelligence (AI) and machine learning (ML) capabilities so you can
+perform AI and ML feature engineering, training, and inference with your Snowflake data. Models can access your most
+up-to-date data in a secure environment. With Snowflake, you can avoid the cost and complexity of moving your data to a
+separate platform for AI and ML tasks.</p>
+<p>Snowflake offers AI and ML capabilities in two broad suites of features:</p>
+<ul>
+<li>Snowflake Cortex — AI features that use LLMs to understand unstructured data, answer freeform
+questions, and provide intelligent assistance. <a href="/user-guide/snowflake-cortex/aisql#label-cortex-llm-ai-function">Cortex AI functions</a> can automate routine tasks, such
+as simple summaries and quick translations.</li>
+<li>Snowflake ML — Features that you can use to build your own models. <a href="/guides-overview-ml-functions">ML functions</a>
+give you automated predictions and insights into your data by using ML.
+<a href="/developer-guide/snowflake-ml/overview">Snowflake ML</a> is a unified environment for ML development.</li>
+</ul>
+<p>For more information, see <a href="/guides-overview-ai-features">Snowflake AI and ML</a>.</p>
+<a id="label-intro-key-concepts-cloud-services-applications-and-collaboration"></a>
+<h3 id="applications-and-collaboration">Applications and collaboration<a class="headerlink" data-nosnippet="" href="#applications-and-collaboration">¶</a></h3>
+<p>Snowflake offers many ways to build applications and share them with your teams, partners, and customers. When
+you use Snowflake to share data, you control access to the data, and avoid the challenges of keeping it synchronized
+in different places.</p>
+<p>The following list shows some of the tools and services you can use to build, deploy, and manage applications in Snowflake:</p>
+<ul>
+<li><a href="/developer-guide/streamlit/about-streamlit">Streamlit</a> — Use an open-source Python library to create and
+share custom web apps with an interactive user interface (UI) for ML and data science.</li>
+<li><a href="/developer-guide/snowpark-container-services/overview">Snowpark Container Services</a> — Deploy, manage, and scale
+containerized applications from directly inside Snowflake.</li>
+<li><a href="/developer-guide/native-apps/native-apps-about">Snowflake Native App Framework</a> — Build applications that
+expand the capabilities of other Snowflake features by sharing data and related business logic with other Snowflake
+accounts. The business logic of an application might include a Streamlit app, stored procedures, and functions
+written by using Snowpark API, JavaScript, and SQL. A Snowflake Native App can also run container workloads with
+Snowpark Container Services.</li>
+</ul>
+<p>Snowflake includes support for the following kinds of collaboration:</p>
+<ul>
+<li><a href="/user-guide/data-sharing-intro">Secure Data Sharing</a> — Share selected objects in a database in your
+account with other Snowflake accounts.</li>
+<li><a href="https://other-docs.snowflake.com/en/collaboration/collaboration-listings-about">Listings</a> — Provide data and
+other information to other Snowflake users, or access data and other information shared by Snowflake providers.
+You can explore, access, and provide listings to consumers privately and on the <a href="https://other-docs.snowflake.com/collaboration/collaboration-marketplace-about">Snowflake Marketplace</a>.</li>
+<li><a href="/user-guide/cleanrooms/overview">Data Clean Rooms</a> — Define what analyses can be run against the shared data,
+which allows the consumer to gather insights from the data without having unrestricted access to it.</li>
+</ul>
+<a id="label-intro-key-concepts-snowgrid"></a>
+</section><section data-section="snowgrid"><h2 id="snowgrid">Snowgrid<a class="headerlink" data-nosnippet="" href="#snowgrid">¶</a></h2>
+<p>Snowgrid is Snowflake’s cross-region, cross-cloud technology layer. With Snowgrid, you can achieve the following
+goals:</p>
+<ul>
+<li>Connect a data ecosystem across different cloud regions and providers — such as, Amazon Web Services (AWS),
+Microsoft Azure, and Google Cloud — by using
+<a href="https://other-docs.snowflake.com/en/collaboration/collaboration-listings-about">listings</a> and other
+<a href="/guides-overview-sharing">collaboration features</a>.</li>
+<li>Apply consistent
+<a href="/user-guide/secure-data-sharing-across-regions-platforms">security and governance policies across clouds and regions</a>.</li>
+<li>Enable disaster recovery and business continuity capabilities across regions by using
+<a href="/user-guide/replication-intro">replication</a>.</li>
+</ul>
+<p>For more information, see <a href="https://www.snowflake.com/en/product/features/cross-cloud-snowgrid/">Snowgrid</a>.</p>
+</section><section data-section="connecting-to-snowflake"><h2 id="connecting-to-snowflake">Connecting to Snowflake<a class="headerlink" data-nosnippet="" href="#connecting-to-snowflake">¶</a></h2>
+<p>Snowflake supports multiple ways for you to connect to the service:</p>
+<ul>
+<li><a href="/user-guide/ui-snowsight-quick-tour">Snowsight</a>, a web-based UI that you can use to access all aspects of managing
+and using Snowflake can be accessed.</li>
+<li>Command-line clients that you can also use to access all aspects of managing and using Snowflake; for example,
+<a href="/developer-guide/snowflake-cli/index">Snowflake CLI</a>.</li>
+<li>Native APIs that you can use to create and manage Snowflake resources programmatically; for example,
+<a href="/developer-guide/snowflake-python-api/snowflake-python-overview">Snowflake Python APIs</a> and
+<a href="/developer-guide/snowflake-rest-api/snowflake-rest-api">Snowflake REST APIs</a>.</li>
+<li><a href="/developer-guide/drivers">Drivers</a> that other applications can use to connect to Snowflake; for example, JDBC
+and ODBC.</li>
+<li>Native <a href="/user-guide/connectors">connectors</a> that you can use to develop applications for
+connecting to Snowflake; for example, Apache Kafka and Apache Spark.</li>
+<li><a href="https://www.snowflake.com/en/why-snowflake/partners/all-partners/">Third-party technologies</a> that you can use to connect applications to Snowflake;
+for example, extract, transform, load (ETL) tools such as Informatica, and business intelligence (BI) tools such as
+ThoughtSpot.</li>
+</ul>
+<p>For more information, see <a href="/user-guide/connecting">Sign in to Snowflake</a>.</p></section></article>
