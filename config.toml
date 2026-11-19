@@ -127,9 +127,8 @@ max_workers = 4
 # aws_paths = ["AmazonS3/latest/userguide", "lambda/latest/dg", "AmazonRDS/latest/UserGuide"]
 aws_paths = []
 
-# Databricks docs paths to scrape. Defaults to AWS English only.
-# Add "gcp/en" or "aws/ja" etc. to include other cloud/language combos.
-databricks_paths = ["aws/en"]
+# Databricks docs paths to scrape — all three cloud providers.
+databricks_paths = ["aws/en", "azure/en", "gcp/en"]
 
 [snowflake]
 # Staging folder for Snowflake blog downloads (before moving to Obsidian)
@@ -155,8 +154,8 @@ max_workers = 4
 novels   = true
 blogs    = true
 medium   = true
-raindrop = true
-docs     = true
+raindrop = false
+docs     = false
 snowflake = false
 
 # Which doc sites to include (supported: snowflake, soda, aws, databricks, claude-code)
