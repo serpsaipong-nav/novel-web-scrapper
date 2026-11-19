@@ -3,7 +3,7 @@
 
 [paths]
 # Staging folder for downloads (before moving to Obsidian)
-staging_dir = "novels_obsidian"
+staging_dir = "data/staging/novels"
 
 # Obsidian vault novels path (machine-specific - set in config.local.toml)
 # Windows example: "C:/Users/YourName/Documents/Obsidian/SecondBrain/Novels"
@@ -11,7 +11,7 @@ staging_dir = "novels_obsidian"
 obsidian_vault = ""
 
 # Database location
-database = "novels.db"
+database = "data/db/novels.db"
 
 [scraper]
 # Default delay between requests (seconds)
@@ -32,13 +32,13 @@ requests_per_second = 1.2
 
 [blogs]
 # Staging folder for blog downloads (before moving to Obsidian)
-staging_dir = "blogs_obsidian"
+staging_dir = "data/staging/blogs"
 
 # Obsidian vault blogs path (machine-specific - set in config.local.toml)
 obsidian_vault = ""
 
 # Database location (separate from novels.db)
-database = "blogs.db"
+database = "data/db/blogs.db"
 
 # Delay between requests (seconds)
 delay = 1.0
@@ -51,13 +51,13 @@ max_workers = 4
 
 [medium]
 # Staging folder for Medium downloads (before moving to Obsidian)
-staging_dir = "medium_obsidian"
+staging_dir = "data/staging/medium"
 
 # Obsidian vault path (machine-specific - set in config.local.toml)
 obsidian_vault = ""
 
 # Database location (separate from novels.db and blogs.db)
-database = "medium.db"
+database = "data/db/medium.db"
 
 # Delay between requests (seconds)
 delay = 1.0
@@ -76,13 +76,13 @@ users = []
 test_token = ""
 
 # Staging folder for bookmark downloads (before moving to Obsidian)
-staging_dir = "raindrop_obsidian"
+staging_dir = "data/staging/raindrop"
 
 # Obsidian vault path (machine-specific - set in config.local.toml)
 obsidian_vault = ""
 
 # Database location (separate from other scrapers)
-database = "raindrop.db"
+database = "data/db/raindrop.db"
 
 # Delay between requests (seconds)
 delay = 1.0
@@ -105,13 +105,13 @@ ollama_model = ""
 
 [docs]
 # Staging folder for documentation downloads (before moving to Obsidian)
-staging_dir = "docs_obsidian"
+staging_dir = "data/staging/docs"
 
 # Obsidian vault docs path (machine-specific - set in config.local.toml)
 obsidian_vault = ""
 
 # Database location (separate from other scrapers)
-database = "docs.db"
+database = "data/db/docs.db"
 
 # Delay between requests (seconds)
 delay = 1.0
@@ -132,13 +132,13 @@ databricks_paths = ["aws/en", "azure/en", "gcp/en"]
 
 [snowflake]
 # Staging folder for Snowflake blog downloads (before moving to Obsidian)
-staging_dir = "snowflake_obsidian"
+staging_dir = "data/staging/snowflake"
 
 # Obsidian vault blogs path (machine-specific - set in config.local.toml)
 obsidian_vault = ""
 
 # Database location (separate from other scrapers)
-database = "snowflake.db"
+database = "data/db/snowflake.db"
 
 # Delay between requests (seconds)
 delay = 1.5

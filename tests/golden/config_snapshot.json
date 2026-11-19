@@ -1,15 +1,15 @@
 {
   "blogs": {
     "after_set": {
-      "database_path": "<ROOT>/blogs.db",
+      "database_path": "<ROOT>/data/db/blogs.db",
       "delay": 2.5,
       "max_retries": 3,
       "max_workers": 9,
       "obsidian_vault": "/v/b",
-      "staging_dir": "<ROOT>/blogs_obsidian"
+      "staging_dir": "<ROOT>/data/staging/blogs"
     },
     "base_override": {
-      "database_path": "<ROOT>/blogs.db",
+      "database_path": "<ROOT>/data/db/blogs.db",
       "delay": 7.5,
       "max_retries": 3,
       "max_workers": 2,
@@ -17,21 +17,21 @@
       "staging_dir": "<ROOT>/stg"
     },
     "defaults": {
-      "database_path": "<ROOT>/blogs.db",
+      "database_path": "<ROOT>/data/db/blogs.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "obsidian_vault": "",
-      "staging_dir": "<ROOT>/blogs_obsidian"
+      "staging_dir": "<ROOT>/data/staging/blogs"
     },
     "local_file": "[blogs]\nobsidian_vault = \"/v/b\"\nmax_workers = 9\ndelay = 2.5\n",
     "reloaded": {
-      "database_path": "<ROOT>/blogs.db",
+      "database_path": "<ROOT>/data/db/blogs.db",
       "delay": 2.5,
       "max_retries": 3,
       "max_workers": 9,
       "obsidian_vault": "/v/b",
-      "staging_dir": "<ROOT>/blogs_obsidian"
+      "staging_dir": "<ROOT>/data/staging/blogs"
     }
   },
   "docs": {
@@ -39,7 +39,7 @@
       "aws_paths": [
         "AmazonS3/latest/userguide"
       ],
-      "database_path": "<ROOT>/docs.db",
+      "database_path": "<ROOT>/data/db/docs.db",
       "databricks_paths": [
         "aws/en",
         "azure/en",
@@ -49,11 +49,11 @@
       "max_retries": 5,
       "max_workers": 4,
       "obsidian_vault": "/v/d",
-      "staging_dir": "<ROOT>/docs_obsidian"
+      "staging_dir": "<ROOT>/data/staging/docs"
     },
     "base_override": {
       "aws_paths": [],
-      "database_path": "<ROOT>/docs.db",
+      "database_path": "<ROOT>/data/db/docs.db",
       "databricks_paths": [
         "aws/en",
         "azure/en",
@@ -67,7 +67,7 @@
     },
     "defaults": {
       "aws_paths": [],
-      "database_path": "<ROOT>/docs.db",
+      "database_path": "<ROOT>/data/db/docs.db",
       "databricks_paths": [
         "aws/en",
         "azure/en",
@@ -77,14 +77,14 @@
       "max_retries": 3,
       "max_workers": 4,
       "obsidian_vault": "",
-      "staging_dir": "<ROOT>/docs_obsidian"
+      "staging_dir": "<ROOT>/data/staging/docs"
     },
     "local_file": "[docs]\nobsidian_vault = \"/v/d\"\naws_paths = [\"AmazonS3/latest/userguide\"]\nmax_retries = 5\n",
     "reloaded": {
       "aws_paths": [
         "AmazonS3/latest/userguide"
       ],
-      "database_path": "<ROOT>/docs.db",
+      "database_path": "<ROOT>/data/db/docs.db",
       "databricks_paths": [
         "aws/en",
         "azure/en",
@@ -94,18 +94,18 @@
       "max_retries": 5,
       "max_workers": 4,
       "obsidian_vault": "/v/d",
-      "staging_dir": "<ROOT>/docs_obsidian"
+      "staging_dir": "<ROOT>/data/staging/docs"
     }
   },
   "medium": {
     "after_set": {
-      "database_path": "<ROOT>/medium.db",
+      "database_path": "<ROOT>/data/db/medium.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "obsidian_vault": "/v/m",
       "sid": "SID",
-      "staging_dir": "<ROOT>/medium_obsidian",
+      "staging_dir": "<ROOT>/data/staging/medium",
       "uid": "",
       "users": [
         "alice",
@@ -113,7 +113,7 @@
       ]
     },
     "base_override": {
-      "database_path": "<ROOT>/medium.db",
+      "database_path": "<ROOT>/data/db/medium.db",
       "delay": 7.5,
       "max_retries": 3,
       "max_workers": 2,
@@ -124,25 +124,25 @@
       "users": []
     },
     "defaults": {
-      "database_path": "<ROOT>/medium.db",
+      "database_path": "<ROOT>/data/db/medium.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "obsidian_vault": "",
       "sid": "",
-      "staging_dir": "<ROOT>/medium_obsidian",
+      "staging_dir": "<ROOT>/data/staging/medium",
       "uid": "",
       "users": []
     },
     "local_file": "[medium]\nobsidian_vault = \"/v/m\"\nusers = [\"alice\", \"bob\"]\nsid = \"SID\"\n",
     "reloaded": {
-      "database_path": "<ROOT>/medium.db",
+      "database_path": "<ROOT>/data/db/medium.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "obsidian_vault": "/v/m",
       "sid": "SID",
-      "staging_dir": "<ROOT>/medium_obsidian",
+      "staging_dir": "<ROOT>/data/staging/medium",
       "uid": "",
       "users": [
         "alice",
@@ -152,53 +152,53 @@
   },
   "novels": {
     "after_set": {
-      "database_path": "<ROOT>/novels.db",
+      "database_path": "<ROOT>/data/db/novels.db",
       "delay": 2.5,
       "max_retries": 3,
       "max_workers": 6,
       "obsidian_vault": "/v/n",
-      "staging_dir": "<ROOT>/novels_obsidian"
+      "staging_dir": "<ROOT>/data/staging/novels"
     },
     "base_override": {
-      "database_path": "<ROOT>/novels.db",
+      "database_path": "<ROOT>/data/db/novels.db",
       "delay": 7.5,
       "max_retries": 3,
       "max_workers": 2,
       "obsidian_vault": "",
-      "staging_dir": "<ROOT>/novels_obsidian"
+      "staging_dir": "<ROOT>/data/staging/novels"
     },
     "defaults": {
-      "database_path": "<ROOT>/novels.db",
+      "database_path": "<ROOT>/data/db/novels.db",
       "delay": 1.5,
       "max_retries": 3,
       "max_workers": 8,
       "obsidian_vault": "",
-      "staging_dir": "<ROOT>/novels_obsidian"
+      "staging_dir": "<ROOT>/data/staging/novels"
     },
     "local_file": "[paths]\nobsidian_vault = \"/v/n\"\n\n[scraper]\nmax_workers = 6\ndelay = 2.5\n",
     "reloaded": {
-      "database_path": "<ROOT>/novels.db",
+      "database_path": "<ROOT>/data/db/novels.db",
       "delay": 2.5,
       "max_retries": 3,
       "max_workers": 6,
       "obsidian_vault": "/v/n",
-      "staging_dir": "<ROOT>/novels_obsidian"
+      "staging_dir": "<ROOT>/data/staging/novels"
     }
   },
   "raindrop": {
     "after_set": {
-      "database_path": "<ROOT>/raindrop.db",
+      "database_path": "<ROOT>/data/db/raindrop.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "medium_domains": [],
       "obsidian_vault": "/v/r",
       "route_medium": false,
-      "staging_dir": "<ROOT>/raindrop_obsidian",
+      "staging_dir": "<ROOT>/data/staging/raindrop",
       "test_token": "TOK"
     },
     "base_override": {
-      "database_path": "<ROOT>/raindrop.db",
+      "database_path": "<ROOT>/data/db/raindrop.db",
       "delay": 7.5,
       "max_retries": 3,
       "max_workers": 2,
@@ -209,40 +209,40 @@
       "test_token": ""
     },
     "defaults": {
-      "database_path": "<ROOT>/raindrop.db",
+      "database_path": "<ROOT>/data/db/raindrop.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "medium_domains": [],
       "obsidian_vault": "",
       "route_medium": true,
-      "staging_dir": "<ROOT>/raindrop_obsidian",
+      "staging_dir": "<ROOT>/data/staging/raindrop",
       "test_token": ""
     },
     "local_file": "[raindrop]\nobsidian_vault = \"/v/r\"\ntest_token = \"TOK\"\nroute_medium = false\n",
     "reloaded": {
-      "database_path": "<ROOT>/raindrop.db",
+      "database_path": "<ROOT>/data/db/raindrop.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "medium_domains": [],
       "obsidian_vault": "/v/r",
       "route_medium": false,
-      "staging_dir": "<ROOT>/raindrop_obsidian",
+      "staging_dir": "<ROOT>/data/staging/raindrop",
       "test_token": "TOK"
     }
   },
   "snowflake": {
     "after_set": {
-      "database_path": "<ROOT>/snowflake.db",
+      "database_path": "<ROOT>/data/db/snowflake.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 3,
       "obsidian_vault": "/v/s",
-      "staging_dir": "<ROOT>/snowflake_obsidian"
+      "staging_dir": "<ROOT>/data/staging/snowflake"
     },
     "base_override": {
-      "database_path": "<ROOT>/snowflake.db",
+      "database_path": "<ROOT>/data/db/snowflake.db",
       "delay": 7.5,
       "max_retries": 3,
       "max_workers": 2,
@@ -250,21 +250,21 @@
       "staging_dir": "<ROOT>/stg"
     },
     "defaults": {
-      "database_path": "<ROOT>/snowflake.db",
+      "database_path": "<ROOT>/data/db/snowflake.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 4,
       "obsidian_vault": "",
-      "staging_dir": "<ROOT>/snowflake_obsidian"
+      "staging_dir": "<ROOT>/data/staging/snowflake"
     },
     "local_file": "[snowflake]\nobsidian_vault = \"/v/s\"\nmax_workers = 3\n",
     "reloaded": {
-      "database_path": "<ROOT>/snowflake.db",
+      "database_path": "<ROOT>/data/db/snowflake.db",
       "delay": 1.0,
       "max_retries": 3,
       "max_workers": 3,
       "obsidian_vault": "/v/s",
-      "staging_dir": "<ROOT>/snowflake_obsidian"
+      "staging_dir": "<ROOT>/data/staging/snowflake"
     }
   }
 }

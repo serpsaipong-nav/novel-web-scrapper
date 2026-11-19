@@ -1,13 +1,6 @@
 # macOS
 .DS_Store
 
-# Output directories
-novels/
-novels_obsidian/
-blogs_obsidian/
-medium_obsidian/
-raindrop_obsidian/
-
 # Python-generated files
 __pycache__/
 *.py[oc]
@@ -22,21 +15,17 @@ wheels/
 # Local config (machine-specific)
 config.local.toml
 
-# Database (novels.db tracked; others ignored or too large for git)
-blogs.db
-medium.db
-raindrop.db
-docs.db
-docs.db.wal
-snowflake.db
-
-# Output directories (docs_obsidian can be very large)
-docs_obsidian/
-snowflake_obsidian/
-
-# Sync logs
-sync.log
-sync_launchd.log
-
 # Local environment
 .env.local
+
+# Runtime data (staging notes can be GBs; only novels.db is tracked)
+data/*
+!data/db/
+data/db/*
+!data/db/novels.db
+
+# Legacy locations (pre-restructure), kept ignored so stray runs don't get committed
+*_obsidian/
+/*.db
+/sync.log
+/sync_launchd.log

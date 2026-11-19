@@ -27,6 +27,7 @@ import argparse
 import threading
 from pathlib import Path
 
+from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
 from scraper.paths import resolve_path, stored_path
@@ -58,9 +59,9 @@ class Config(SectionConfig):
     DEFAULT_CONFIG = {
         'raindrop': {
             'test_token': '',
-            'staging_dir': 'raindrop_obsidian',
+            'staging_dir': 'data/staging/raindrop',
             'obsidian_vault': '',
-            'database': 'raindrop.db',
+            'database': 'data/db/raindrop.db',
             'delay': 1.0,
             'max_retries': 3,
             'max_workers': 4,
@@ -75,7 +76,7 @@ class Config(SectionConfig):
         """Get the Medium database path from [medium] section"""
         if self._config is None:
             self.load()
-        return resolve_path(self._config.get('medium', {}).get('database', 'medium.db'))
+        return resolve_path(self._config.get('medium', {}).get('database', 'data/db/medium.db'))
 
     @property
     def test_token(self):
@@ -83,7 +84,7 @@ class Config(SectionConfig):
 
     @property
     def staging_dir(self):
-        return resolve_path(self.get('staging_dir', 'raindrop_obsidian'))
+        return resolve_path(self.get('staging_dir', 'data/staging/raindrop'))
 
     @property
     def obsidian_vault(self):
@@ -91,7 +92,7 @@ class Config(SectionConfig):
 
     @property
     def database_path(self):
-        return resolve_path(self.get('database', 'raindrop.db'))
+        return resolve_path(self.get('database', 'data/db/raindrop.db'))
 
     @property
     def delay(self):
@@ -171,7 +172,7 @@ class RaindropDatabase:
 
     def connect(self):
         """Connect to database and initialize schema"""
-        self.conn = duckdb.connect(self.db_path)
+        self.conn = connect_db(self.db_path)
         for statement in self.SCHEMA.split(';'):
             statement = statement.strip()
             if statement:
@@ -1127,7 +1128,7 @@ class RaindropManager:
             else:
                 username = '_raindrop_import'
 
-            conn = duckdb.connect(medium_db_path)
+            conn = connect_db(medium_db_path)
             # Ensure table exists
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS medium_posts (

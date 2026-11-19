@@ -72,3 +72,26 @@ def test_docs_move_preserves_directory_structure_for_legacy_relative_rows(tmp_pa
     assert edited.read_text() == "my edit"
     assert (vault / "Snowflake" / "user-guide" / "intro (new).md").read_text() == "fresh"
     assert not (vault / "Snowflake" / "intro.md").exists()      # not flattened
+
+
+def test_save_then_move_roundtrip_uses_project_relative_stored_path(tmp_path, monkeypatch):
+    """Writer (_save_post) and reader (move) agree: the DB stores a project-relative path under data/staging."""
+    import scraper.paths as paths
+    monkeypatch.setattr(paths, "PROJECT_ROOT", tmp_path)
+    mod = load_source("snowflake")
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (tmp_path / "config.local.toml").write_text(f'[snowflake]\nobsidian_vault = "{vault}"\n')   # default paths
+    mgr = mod.SnowflakeManager(mod.Config(config_dir=tmp_path))
+
+    stored = mgr._save_post("rt", "https://example.com/rt",
+                            {"title": "Round Trip", "authors": [], "content": "body", "date": "", "description": ""})
+    assert stored == "data/staging/snowflake/Snowflake/Round Trip.md"
+    assert (tmp_path / stored).exists()
+
+    with mgr.db:
+        mgr.db.add_post("rt", "https://example.com/rt")
+        mgr.db.conn.execute("UPDATE snowflake_posts SET status='downloaded', file_path=? WHERE slug='rt'", [stored])
+    mgr.move_to_obsidian()
+    assert "body" in (vault / "Snowflake" / "Round Trip.md").read_text()
+    assert (tmp_path / "data" / "db" / "snowflake.db").exists()

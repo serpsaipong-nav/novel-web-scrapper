@@ -29,6 +29,7 @@ import unicodedata
 from urllib.parse import urlparse
 from pathlib import Path
 
+from scraper.core.db import connect as connect_db
 from scraper.core.config import ConfigStore
 from scraper.paths import resolve_path, stored_path
 from datetime import datetime
@@ -58,9 +59,9 @@ class Config(ConfigStore):
 
     DEFAULT_CONFIG = {
         'paths': {
-            'staging_dir': 'novels_obsidian',
+            'staging_dir': 'data/staging/novels',
             'obsidian_vault': '',
-            'database': 'novels.db',
+            'database': 'data/db/novels.db',
         },
         'scraper': {
             'delay': 1.5,
@@ -79,7 +80,7 @@ class Config(ConfigStore):
 
     @property
     def staging_dir(self):
-        return resolve_path(self.get('paths', 'staging_dir', 'novels_obsidian'))
+        return resolve_path(self.get('paths', 'staging_dir', 'data/staging/novels'))
 
     @property
     def obsidian_vault(self):
@@ -87,7 +88,7 @@ class Config(ConfigStore):
 
     @property
     def database_path(self):
-        return resolve_path(self.get('paths', 'database', 'novels.db'))
+        return resolve_path(self.get('paths', 'database', 'data/db/novels.db'))
 
     @property
     def delay(self):
@@ -170,7 +171,7 @@ class Database:
         self._depth = getattr(self, '_depth', 0) + 1
         if self._depth > 1:
             return self
-        self.conn = duckdb.connect(self.db_path)
+        self.conn = connect_db(self.db_path)
         if getattr(self, '_schema_ready', False):
             return self
         self._schema_ready = True

@@ -28,6 +28,7 @@ import threading
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
+from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
 from scraper.paths import resolve_path, stored_path
@@ -51,9 +52,9 @@ class Config(SectionConfig):
 
     DEFAULT_CONFIG = {
         'medium': {
-            'staging_dir': 'medium_obsidian',
+            'staging_dir': 'data/staging/medium',
             'obsidian_vault': '',
-            'database': 'medium.db',
+            'database': 'data/db/medium.db',
             'delay': 1.0,
             'max_retries': 3,
             'max_workers': 4,
@@ -65,7 +66,7 @@ class Config(SectionConfig):
 
     @property
     def staging_dir(self):
-        return resolve_path(self.get('staging_dir', 'medium_obsidian'))
+        return resolve_path(self.get('staging_dir', 'data/staging/medium'))
 
     @property
     def obsidian_vault(self):
@@ -73,7 +74,7 @@ class Config(SectionConfig):
 
     @property
     def database_path(self):
-        return resolve_path(self.get('database', 'medium.db'))
+        return resolve_path(self.get('database', 'data/db/medium.db'))
 
     @property
     def delay(self):
@@ -151,7 +152,7 @@ class MediumDatabase:
 
     def connect(self):
         """Connect to database and initialize schema"""
-        self.conn = duckdb.connect(self.db_path)
+        self.conn = connect_db(self.db_path)
         for statement in self.SCHEMA.split(';'):
             statement = statement.strip()
             if statement:
