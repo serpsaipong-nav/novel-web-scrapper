@@ -294,7 +294,7 @@ Runs all 6 pipelines in parallel via `bash & + wait`. Replaces Docker/n8n.
 ### Pipeline strategy
 | Pipeline | Strategy | Scrape mode |
 |----------|----------|-------------|
-| Novels | Conditional — `check --json` first, skip if no new | Sequential |
+| Novels | `sync --all` (fetches each chapter list once, skips novels with nothing new) | Sequential |
 | All others | Unconditional — discover + scrape + move every run | Parallel (4 workers) |
 
 ### Setup
@@ -372,6 +372,7 @@ config.toml         # defaults (committed); config.local.toml = machine override
 
 Notes for changes:
 - Paths in config are relative to the project root (see `paths.py`), never the cwd. DB `file_path` values are stored project-relative (`stored_path`) and read back with `resolve_path`.
-- Shared behaviour lives in `core/`; per-source modules should only hold source-specific parsing and routing.
+- Goal: shared behaviour lives in `core/`; per-source modules hold only source-specific parsing and routing.
+- Not yet extracted (still duplicated per source): HTTP session/retry, parallel/retry/status helpers, frontmatter writing, and the HTML→markdown converters. The four non-docs converters still lack the docs `</tr>`/`</td>` table fix (a 200-row table with omitted `</tr>` expands to ~100 MB). `sources/novels.py` and `sources/docs.py` are still single large files.
 - HTML→markdown converters are pinned by golden snapshots in `tests/golden/`; update them deliberately (`UPDATE_GOLDEN=1` for the config snapshot).
 - `novels.db` is tracked in git; the other DBs and all staging data are gitignored.
