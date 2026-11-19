@@ -289,8 +289,8 @@ uv run scraper raindrop fix --json
 src/scraper/
   cli.py            # `scraper <source> <command>` entry point
   paths.py          # PROJECT_ROOT, resolve_path/stored_path (nothing depends on the cwd)
-  core/             # shared: config (TOML layering), db (DuckDB connect), obsidian (vault copy, filenames)
-  sources/          # one module per source: novels, blogs, medium, raindrop, snowflake, docs
+  core/             # shared: config (TOML layering), db, http session, markdown (tables + HTML walker), obsidian (vault copy)
+  sources/<source>/ # one package per source: config, db, client, manager, cli (novels/docs add sites/)
 tests/              # pytest: golden markdown snapshots, config, vault move, paths
 scripts/sync_all.sh # daily pipeline (reads [sync] in config.toml)
 launchd/            # macOS schedule (com.scraper.sync.plist, 2 AM daily)

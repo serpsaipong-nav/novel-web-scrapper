@@ -356,8 +356,8 @@ uv run scraper medium config set uid "NEW_UID"
 src/scraper/
   cli.py            # `scraper <source> <command>` entry point
   paths.py          # PROJECT_ROOT, resolve_path/stored_path (nothing depends on the cwd)
-  core/             # shared: config (TOML layering), db (DuckDB connect), obsidian (vault copy, filenames)
-  sources/          # one module per source: novels, blogs, medium, raindrop, snowflake, docs
+  core/             # shared: config (TOML layering), db, http session, markdown (tables + HTML walker), obsidian (vault copy)
+  sources/<source>/ # one package per source: config, db, client, manager, cli (novels/docs add sites/)
 tests/              # pytest: golden markdown snapshots, config, vault move, paths
 scripts/sync_all.sh # daily pipeline (reads [sync] in config.toml)
 launchd/            # macOS schedule (com.scraper.sync.plist, 2 AM daily)
@@ -373,6 +373,8 @@ config.toml         # defaults (committed); config.local.toml = machine override
 Notes for changes:
 - Paths in config are relative to the project root (see `paths.py`), never the cwd. DB `file_path` values are stored project-relative (`stored_path`) and read back with `resolve_path`.
 - Goal: shared behaviour lives in `core/`; per-source modules hold only source-specific parsing and routing.
-- Not yet extracted (still duplicated per source): HTTP session/retry, parallel/retry/status helpers, frontmatter writing, and the HTML→markdown converters. The four non-docs converters still lack the docs `</tr>`/`</td>` table fix (a 200-row table with omitted `</tr>` expands to ~100 MB). `sources/novels.py` and `sources/docs.py` are still single large files.
+- Shared in `core/`: config, DB connect, HTTP session, vault copy/filename sanitizing, table conversion (lxml parse, own-cells-only, column cap), and the HTML walker used by blogs/medium/raindrop.
+- Still duplicated per source (differences are real, or extraction is untested): frontmatter writing in `_save_post`, the `_scrape_parallel`/`_scrape_sequential` loops, status/list output, and the snowflake and docs HTML walkers (extra skip lists, `data:` images, nav stripping).
+- After splitting modules, run `uv run --with pyflakes python -m pyflakes src/scraper | grep undefined` — unit tests don't exercise scrape paths, and this caught a cross-module `NameError`.
 - HTML→markdown converters are pinned by golden snapshots in `tests/golden/`; update them deliberately (`UPDATE_GOLDEN=1` for the config snapshot).
 - `novels.db` is tracked in git; the other DBs and all staging data are gitignored.
