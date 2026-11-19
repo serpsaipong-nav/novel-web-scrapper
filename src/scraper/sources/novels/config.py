@@ -1,3 +1,4 @@
+from urllib.parse import urlparse
 from scraper.core.config import ConfigStore
 from scraper.paths import resolve_path, stored_path
 
@@ -17,6 +18,7 @@ class Config(ConfigStore):
             'max_retries': 3,
             'requests_per_second': 1.2,  # per site, shared by all workers
             'sites': {},                 # per-site overrides: {"freewebnovel.com": {"requests_per_second": 3}}
+            'paused_sites': [],          # sites to skip entirely (e.g. while they block us)
         },
         'notifications': {
             'enabled': False,
@@ -54,3 +56,14 @@ class Config(ConfigStore):
     @property
     def max_retries(self):
         return self.get('scraper', 'max_retries', 3)
+
+    @property
+    def paused_sites(self):
+        return [s.lower().removeprefix('www.') for s in self.get('scraper', 'paused_sites', [])]
+
+    def is_paused(self, url):
+        """True if the URL's host is on a site listed in [scraper] paused_sites."""
+        if not url:
+            return False
+        host = (urlparse(url).hostname or '').lower().removeprefix('www.')
+        return any(host == s or host.endswith('.' + s) for s in self.paused_sites)

@@ -97,19 +97,22 @@ run_novels() {
   # sync fetches each chapter list once and skips novels with nothing new, so no separate
   # `check` pass is needed. It ends with "SYNC_SUMMARY attempted=N ... failed=M"; a novel whose
   # chapter list could not be fetched counts as failed, never as "no new chapters".
-  local start=$SECONDS new=false attempted failed
+  local start=$SECONDS new=false attempted failed paused detail=""
   : > "$NOVELS_OUT"
   if run_step "$NOVELS_OUT" uv run scraper novels sync --all; then
     grep -q "^Found [0-9]* new chapters" "$NOVELS_OUT" && new=true
     attempted=$(sed -n 's/^SYNC_SUMMARY attempted=\([0-9]*\).*/\1/p' "$NOVELS_OUT" | tail -1)
     failed=$(sed -n 's/^SYNC_SUMMARY .* failed=\([0-9]*\).*/\1/p' "$NOVELS_OUT" | tail -1)
+    paused=$(sed -n 's/^SYNC_SUMMARY .* paused=\([0-9]*\).*/\1/p' "$NOVELS_OUT" | tail -1)
+    [ "${failed:-0}" -gt 0 ] && detail="${failed} of ${attempted} novels failed"
+    [ "${paused:-0}" -gt 0 ] && detail="${detail:+$detail, }${paused} paused"
+    [ -n "$detail" ] && echo "DETAIL:$detail" >> "$NOVELS_OUT"
     if [ "$new" = true ] && ! run_step "$NOVELS_OUT" uv run scraper novels move --all; then
       echo "STATUS:failed" >> "$NOVELS_OUT"
     elif [ -z "$attempted" ]; then
       echo "DETAIL:no sync summary in output" >> "$NOVELS_OUT"
       echo "STATUS:failed" >> "$NOVELS_OUT"
     elif [ "${failed:-0}" -gt 0 ]; then
-      echo "DETAIL:${failed} of ${attempted} novels failed" >> "$NOVELS_OUT"
       if [ "$failed" -ge "$attempted" ]; then
         echo "STATUS:failed" >> "$NOVELS_OUT"
       else

@@ -38,6 +38,24 @@ def test_single_novel_outcomes(tmp_path, monkeypatch):
     assert mgr._sync_single_novel(novel) == "fetch_failed"       # site blocked / 503 / empty list
 
 
+def test_paused_site_is_skipped_without_requests_and_not_counted_as_failure(tmp_path, monkeypatch, capsys):
+    (tmp_path / "config.toml").write_text('[scraper]\npaused_sites = ["blocked.test"]\n')
+    mgr = _manager(tmp_path)
+    manager_mod = sys.modules["scraper.sources.novels.manager"]
+
+    def must_not_be_called(url, cfg):
+        raise AssertionError("a paused novel must not even build a scraper")
+    monkeypatch.setattr(manager_mod, "get_scraper_for_url", must_not_be_called)
+
+    assert mgr._sync_single_novel({"id": 1, "name": "P", "slug": "p", "url": "https://www.blocked.test/novel/p"}) == "paused"
+    assert mgr.config.is_paused("https://www.Blocked.test/x") and mgr.config.is_paused("https://sub.blocked.test/x")
+    assert not mgr.config.is_paused("https://notblocked.test/x") and not mgr.config.is_paused(None)
+
+    summary = mgr._print_sync_summary([("P", "paused"), ("Q", "no_new")])
+    assert summary["attempted"] == 1 and summary["failed"] == 0 and summary["paused"] == 1
+    assert "paused=1" in capsys.readouterr().out
+
+
 def test_sync_all_counts_failures_and_prints_summary(tmp_path, monkeypatch, capsys):
     mgr = _manager(tmp_path)
     with mgr.db:
@@ -86,6 +104,10 @@ SCENARIOS = {
                 "SYNC_FAILED B (chapter list could not be fetched)\n", "Novels: partial (2 of 3 novels failed)", True),
     "all_failed": ("SYNC_SUMMARY attempted=3 synced=0 no_new=0 failed=3 skipped=0\n",
                    "Novels: failed (3 of 3 novels failed)", False),
+    "paused": ("SYNC_SUMMARY attempted=1 synced=0 no_new=1 failed=0 skipped=1 paused=15\n",
+               "Novels: no_new (15 paused)", False),
+    "paused_and_failed": ("SYNC_SUMMARY attempted=4 synced=0 no_new=2 failed=2 skipped=0 paused=6\n",
+                          "Novels: partial (2 of 4 novels failed, 6 paused)", False),
     "no_summary": ("something unexpected\n", "Novels: failed (no sync summary in output)", False),
 }
 

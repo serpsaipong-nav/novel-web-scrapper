@@ -85,6 +85,9 @@ class NovelManager:
 
         results = []
         for novel in novels:
+            if self.config.is_paused(novel['url']):
+                print(f"Skipping {novel['name']}: site is in paused_sites")
+                continue
             scraper, _ = get_scraper_for_url(novel['url'], self.config)
             if not scraper:
                 continue
@@ -190,16 +193,20 @@ class NovelManager:
             counts[outcome] = counts.get(outcome, 0) + 1
         problems = [(name, outcome) for name, outcome in results if outcome in self.PROBLEM_OUTCOMES]
         skipped = counts.get('skipped', 0)           # novels with no usable URL; not a failure
-        attempted = len(results) - skipped
+        paused = counts.get('paused', 0)             # sites deliberately switched off in config; not a failure
+        attempted = len(results) - skipped - paused
         print(f"\nSYNC_SUMMARY attempted={attempted} synced={counts.get('synced', 0)} "
-              f"no_new={counts.get('no_new', 0)} failed={len(problems)} skipped={skipped}")
+              f"no_new={counts.get('no_new', 0)} failed={len(problems)} skipped={skipped} paused={paused}")
         if problems:
             print("SYNC_FAILED " + "; ".join(
                 f"{name} ({self.PROBLEM_OUTCOMES[outcome]})" for name, outcome in sorted(problems)))
-        return {'attempted': attempted, 'failed': len(problems), 'skipped': skipped, 'counts': counts}
+        return {'attempted': attempted, 'failed': len(problems), 'skipped': skipped, 'paused': paused, 'counts': counts}
 
     def _sync_single_novel(self, novel, parallel=True):
-        """Sync a single novel"""
+        """Sync a single novel. Returns its outcome: synced, partial, no_new, fetch_failed, skipped or paused."""
+        if self.config.is_paused(novel['url']):
+            print(f"Paused (site in paused_sites): {novel['name']}")
+            return 'paused'
         scraper, _ = get_scraper_for_url(novel['url'], self.config)
         if not scraper:
             print(f"Error: No scraper for {novel['name']}")

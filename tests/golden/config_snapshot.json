@@ -157,6 +157,7 @@
       "max_retries": 3,
       "max_workers": 6,
       "obsidian_vault": "/v/n",
+      "paused_sites": [],
       "staging_dir": "<ROOT>/data/staging/novels"
     },
     "base_override": {
@@ -165,6 +166,7 @@
       "max_retries": 3,
       "max_workers": 2,
       "obsidian_vault": "",
+      "paused_sites": [],
       "staging_dir": "<ROOT>/data/staging/novels"
     },
     "defaults": {
@@ -173,6 +175,7 @@
       "max_retries": 3,
       "max_workers": 8,
       "obsidian_vault": "",
+      "paused_sites": [],
       "staging_dir": "<ROOT>/data/staging/novels"
     },
     "local_file": "[paths]\nobsidian_vault = \"/v/n\"\n\n[scraper]\nmax_workers = 6\ndelay = 2.5\n",
@@ -182,6 +185,7 @@
       "max_retries": 3,
       "max_workers": 6,
       "obsidian_vault": "/v/n",
+      "paused_sites": [],
       "staging_dir": "<ROOT>/data/staging/novels"
     }
   },

@@ -26,6 +26,10 @@ max_retries = 3
 # Max requests/sec per site, shared by all workers. Auto-halves for 60s on HTTP 429/503.
 requests_per_second = 1.2
 
+# Sites to skip entirely; their novels are reported as "paused", not failed. Remove a site to resume it.
+# freewebnovel.com / novelbin.com have blocked automated clients since ~2026-11-15 (Cloudflare).
+paused_sites = ["freewebnovel.com", "novelbin.com"]
+
 # Per-site overrides
 # [scraper.sites."freewebnovel.com"]
 # requests_per_second = 3.0
