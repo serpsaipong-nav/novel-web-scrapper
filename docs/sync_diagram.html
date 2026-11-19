@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Scraper Pipeline — Daily Sync Diagram</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f1117;
+    color: #e2e8f0;
+    padding: 40px 32px;
+    min-height: 100vh;
+  }
+
+  h1 {
+    font-size: 22px;
+    font-weight: 600;
+    color: #f8fafc;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 13px;
+    color: #64748b;
+    margin-bottom: 36px;
+  }
+
+  /* Trigger box */
+  .trigger {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 16px 22px;
+    width: fit-content;
+    margin-bottom: 0;
+  }
+  .trigger-icon { font-size: 28px; }
+  .trigger-label { font-size: 15px; font-weight: 600; color: #f1f5f9; }
+  .trigger-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+  /* Arrow down */
+  .arrow-down {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-left: 34px;
+    gap: 0;
+    margin: 0;
+  }
+  .arrow-down .line {
+    width: 2px;
+    height: 28px;
+    background: #475569;
+    margin-left: 18px;
+  }
+  .arrow-down .tip {
+    width: 0;
+    height: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 10px solid #475569;
+    margin-left: 14px;
+  }
+  .arrow-down .label {
+    font-size: 11px;
+    color: #64748b;
+    margin-left: 28px;
+    margin-top: -26px;
+    margin-bottom: 8px;
+  }
+
+  /* Fan out label */
+  .fan-label {
+    font-size: 11px;
+    color: #64748b;
+    padding-left: 34px;
+    margin-bottom: 10px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+
+  /* Pipelines grid */
+  .pipelines {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-bottom: 0;
+  }
+
+  .pipeline {
+    border-radius: 12px;
+    border: 1px solid;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pipeline-header {
+    padding: 12px 14px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pipeline-icon { font-size: 20px; }
+  .pipeline-name { font-size: 13px; font-weight: 700; }
+  .pipeline-mode {
+    font-size: 10px;
+    opacity: 0.7;
+    margin-top: 1px;
+  }
+
+  .pipeline-steps {
+    padding: 0 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.05);
+    position: relative;
+  }
+  .step-icon { font-size: 12px; width: 16px; text-align: center; flex-shrink: 0; }
+  .step-text { flex: 1; }
+  .step-tag {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-weight: 600;
+    background: rgba(255,255,255,0.1);
+    color: rgba(255,255,255,0.6);
+  }
+
+  .step-connector {
+    display: flex;
+    justify-content: center;
+    height: 8px;
+  }
+  .step-connector::before {
+    content: '';
+    width: 1px;
+    height: 100%;
+    background: rgba(255,255,255,0.15);
+  }
+
+  .conditional-badge {
+    font-size: 9px;
+    background: rgba(250,204,21,0.15);
+    color: #fbbf24;
+    border: 1px solid rgba(251,191,36,0.3);
+    border-radius: 4px;
+    padding: 1px 5px;
+    margin: 0 10px 8px;
+    text-align: center;
+  }
+
+  /* Pipeline colors */
+  .p-novels  { border-color: #4f46e5; }
+  .p-novels .pipeline-header { background: linear-gradient(135deg, #312e81, #1e1b4b); }
+  .p-novels .pipeline-name { color: #a5b4fc; }
+
+  .p-blogs   { border-color: #0891b2; }
+  .p-blogs .pipeline-header { background: linear-gradient(135deg, #164e63, #0c4a6e); }
+  .p-blogs .pipeline-name { color: #67e8f9; }
+
+  .p-medium  { border-color: #059669; }
+  .p-medium .pipeline-header { background: linear-gradient(135deg, #064e3b, #065f46); }
+  .p-medium .pipeline-name { color: #6ee7b7; }
+
+  .p-raindrop { border-color: #7c3aed; }
+  .p-raindrop .pipeline-header { background: linear-gradient(135deg, #4c1d95, #3b0764); }
+  .p-raindrop .pipeline-name { color: #c4b5fd; }
+
+  .p-docs    { border-color: #d97706; }
+  .p-docs .pipeline-header { background: linear-gradient(135deg, #78350f, #451a03); }
+  .p-docs .pipeline-name { color: #fcd34d; }
+
+  .p-snowflake { border-color: #0284c7; }
+  .p-snowflake .pipeline-header { background: linear-gradient(135deg, #0c4a6e, #082f49); }
+  .p-snowflake .pipeline-name { color: #7dd3fc; }
+
+  /* Merge arrow area */
+  .merge-area {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin-top: 0;
+  }
+  .merge-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .merge-line {
+    width: 2px;
+    height: 32px;
+    margin: 0 auto;
+  }
+  .merge-tip {
+    width: 0;
+    height: 0;
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+  }
+
+  /* Obsidian vault */
+  .vault-wrapper {
+    margin-top: 4px;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 18px 22px;
+  }
+  .vault-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #f1f5f9;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .vault-folders {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .vault-folder {
+    border-radius: 8px;
+    padding: 10px 10px 10px;
+    text-align: center;
+    font-size: 11px;
+    border: 1px solid;
+  }
+  .vault-folder .folder-icon { font-size: 18px; margin-bottom: 4px; }
+  .vault-folder .folder-name { font-weight: 600; margin-bottom: 3px; }
+  .vault-folder .folder-sub { font-size: 9px; opacity: 0.6; }
+
+  .vf-novels    { background: rgba(79,70,229,0.1);  border-color: rgba(79,70,229,0.3);  color: #a5b4fc; }
+  .vf-db        { background: rgba(8,145,178,0.1);  border-color: rgba(8,145,178,0.3);  color: #67e8f9; }
+  .vf-medium    { background: rgba(5,150,105,0.1);  border-color: rgba(5,150,105,0.3);  color: #6ee7b7; }
+  .vf-raindrop  { background: rgba(124,58,237,0.1); border-color: rgba(124,58,237,0.3); color: #c4b5fd; }
+  .vf-docs      { background: rgba(217,119,6,0.1);  border-color: rgba(217,119,6,0.3);  color: #fcd34d; }
+  .vf-snowflake { background: rgba(2,132,199,0.1);  border-color: rgba(2,132,199,0.3);  color: #7dd3fc; }
+
+  /* Cross-pipeline note */
+  .cross-note {
+    margin-top: 20px;
+    background: rgba(124,58,237,0.08);
+    border: 1px solid rgba(124,58,237,0.25);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: #c4b5fd;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .cross-note .icon { font-size: 14px; flex-shrink: 0; margin-top: 1px; }
+
+  /* Log / output section */
+  .outputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 20px;
+  }
+  .output-box {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .output-box strong { color: #e2e8f0; font-size: 12px; }
+  .output-box .path { font-family: 'SF Mono', 'Fira Code', monospace; font-size: 10px; color: #64748b; margin-top: 3px; }
+
+  /* Legend */
+  .legend {
+    margin-top: 24px;
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: #64748b;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+</style>
+</head>
+<body>
+
+<h1>🔄 Scraper Pipeline — Daily Sync</h1>
+<p class="subtitle">Scheduled via macOS launchd · 6 pipelines run in parallel · Managed by <code>sync_all.sh</code></p>
+
+<!-- Trigger -->
+<div class="trigger">
+  <div class="trigger-icon">⏰</div>
+  <div>
+    <div class="trigger-label">launchd Schedule Trigger</div>
+    <div class="trigger-sub">Every day at <strong style="color:#fbbf24">3:00 AM</strong> · com.scraper.sync</div>
+  </div>
+</div>
+
+<!-- Arrow down -->
+<div class="arrow-down">
+  <div class="line"></div>
+  <div class="tip"></div>
+</div>
+
+<!-- Fan out label -->
+<div class="fan-label">6 pipelines launch in parallel (bash &amp; + wait)</div>
+
+<!-- Pipelines -->
+<div class="pipelines">
+
+  <!-- Novels -->
+  <div class="pipeline p-novels">
+    <div class="pipeline-header">
+      <div class="pipeline-icon">📚</div>
+      <div>
+        <div class="pipeline-name">Novels</div>
+        <div class="pipeline-mode">conditional sync</div>
+      </div>
+    </div>
+    <div class="conditional-badge">⚡ Check first — skip if no new</div>
+    <div class="pipeline-steps">
+      <div class="step">
+        <span class="step-icon">🔍</span>
+        <span class="step-text">check --json</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">⬇️</span>
+        <span class="step-text">sync --all</span>
+        <span class="step-tag">if new</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">📤</span>
+        <span class="step-text">move --all</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Blogs -->
+  <div class="pipeline p-blogs">
+    <div class="pipeline-header">
+      <div class="pipeline-icon">🏢</div>
+      <div>
+        <div class="pipeline-name">Databricks Blog</div>
+        <div class="pipeline-mode">parallel (4 workers)</div>
+      </div>
+    </div>
+    <div class="pipeline-steps">
+      <div class="step">
+        <span class="step-icon">🗺️</span>
+        <span class="step-text">discover</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">⬇️</span>
+        <span class="step-text">scrape --parallel</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">📤</span>
+        <span class="step-text">move --all</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Medium -->
+  <div class="pipeline p-medium">
+    <div class="pipeline-header">
+      <div class="pipeline-icon">✍️</div>
+      <div>
+        <div class="pipeline-name">Medium</div>
+        <div class="pipeline-mode">parallel (4 workers)</div>
+      </div>
+    </div>
+    <div class="pipeline-steps">
+      <div class="step">
+        <span class="step-icon">📡</span>
+        <span class="step-text">discover (RSS)</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">⬇️</span>
+        <span class="step-text">scrape --parallel</span>
+        <span class="step-tag">+routed</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">📤</span>
+        <span class="step-text">move --all</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Raindrop -->
+  <div class="pipeline p-raindrop">
+    <div class="pipeline-header">
+      <div class="pipeline-icon">🌧️</div>
+      <div>
+        <div class="pipeline-name">Raindrop</div>
+        <div class="pipeline-mode">parallel (4 workers)</div>
+      </div>
+    </div>
+    <div class="pipeline-steps">
+      <div class="step">
+        <span class="step-icon">🔗</span>
+        <span class="step-text">discover (API)</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">⬇️</span>
+        <span class="step-text">scrape --parallel</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">📤</span>
+        <span class="step-text">move --all</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Docs -->
+  <div class="pipeline p-docs">
+    <div class="pipeline-header">
+      <div class="pipeline-icon">📄</div>
+      <div>
+        <div class="pipeline-name">Docs</div>
+        <div class="pipeline-mode">parallel (4 workers)</div>
+      </div>
+    </div>
+    <div class="pipeline-steps">
+      <div class="step">
+        <span class="step-icon">🗺️</span>
+        <span class="step-text">discover</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">⬇️</span>
+        <span class="step-text">scrape --parallel</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">📤</span>
+        <span class="step-text">move --all</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Snowflake -->
+  <div class="pipeline p-snowflake">
+    <div class="pipeline-header">
+      <div class="pipeline-icon">❄️</div>
+      <div>
+        <div class="pipeline-name">Snowflake</div>
+        <div class="pipeline-mode">parallel (4 workers)</div>
+      </div>
+    </div>
+    <div class="pipeline-steps">
+      <div class="step">
+        <span class="step-icon">🗺️</span>
+        <span class="step-text">discover</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">⬇️</span>
+        <span class="step-text">scrape --parallel</span>
+      </div>
+      <div class="step-connector"></div>
+      <div class="step">
+        <span class="step-icon">📤</span>
+        <span class="step-text">move --all</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Merge arrows -->
+<div class="merge-area">
+  <div class="merge-col">
+    <div class="merge-line" style="background:#4f46e5;opacity:0.5;"></div>
+    <div class="merge-tip" style="border-top:8px solid #4f46e5;opacity:0.5;"></div>
+  </div>
+  <div class="merge-col">
+    <div class="merge-line" style="background:#0891b2;opacity:0.5;"></div>
+    <div class="merge-tip" style="border-top:8px solid #0891b2;opacity:0.5;"></div>
+  </div>
+  <div class="merge-col">
+    <div class="merge-line" style="background:#059669;opacity:0.5;"></div>
+    <div class="merge-tip" style="border-top:8px solid #059669;opacity:0.5;"></div>
+  </div>
+  <div class="merge-col">
+    <div class="merge-line" style="background:#7c3aed;opacity:0.5;"></div>
+    <div class="merge-tip" style="border-top:8px solid #7c3aed;opacity:0.5;"></div>
+  </div>
+  <div class="merge-col">
+    <div class="merge-line" style="background:#d97706;opacity:0.5;"></div>
+    <div class="merge-tip" style="border-top:8px solid #d97706;opacity:0.5;"></div>
+  </div>
+  <div class="merge-col">
+    <div class="merge-line" style="background:#0284c7;opacity:0.5;"></div>
+    <div class="merge-tip" style="border-top:8px solid #0284c7;opacity:0.5;"></div>
+  </div>
+</div>
+
+<!-- Obsidian Vault -->
+<div class="vault-wrapper">
+  <div class="vault-title">
+    <span>🗃️</span> Obsidian Vault (Clippings/)
+  </div>
+  <div class="vault-folders">
+    <div class="vault-folder vf-novels">
+      <div class="folder-icon">📚</div>
+      <div class="folder-name">Novels/</div>
+      <div class="folder-sub">Chapters as .md</div>
+    </div>
+    <div class="vault-folder vf-db">
+      <div class="folder-icon">🏢</div>
+      <div class="folder-name">Databricks/</div>
+      <div class="folder-sub">Blog + Glossary</div>
+    </div>
+    <div class="vault-folder vf-medium">
+      <div class="folder-icon">✍️</div>
+      <div class="folder-name">Medium/</div>
+      <div class="folder-sub">Posts + Routed</div>
+    </div>
+    <div class="vault-folder vf-raindrop">
+      <div class="folder-icon">🌧️</div>
+      <div class="folder-name">Raindrop/</div>
+      <div class="folder-sub">Bookmarks + YouTube/</div>
+    </div>
+    <div class="vault-folder vf-docs">
+      <div class="folder-icon">📄</div>
+      <div class="folder-name">Docs/</div>
+      <div class="folder-sub">Documentation</div>
+    </div>
+    <div class="vault-folder vf-snowflake">
+      <div class="folder-icon">❄️</div>
+      <div class="folder-name">Snowflake/</div>
+      <div class="folder-sub">Blog + Docs</div>
+    </div>
+  </div>
+</div>
+
+<!-- Cross-pipeline note -->
+<div class="cross-note">
+  <span class="icon">↔️</span>
+  <span><strong>Cross-pipeline routing:</strong> When Raindrop discovers a Medium URL, it marks it <code>skipped_medium</code> in <code>raindrop.db</code> and inserts a pending row directly into <code>medium.db</code> — picked up by the Medium pipeline running in parallel the same run.</span>
+</div>
+
+<!-- Log outputs -->
+<div class="outputs">
+  <div class="output-box">
+    <strong>📋 sync.log</strong>
+    <div style="margin-top:6px;">Timestamped summary + full pipeline output after each run</div>
+    <div class="path">novel-web-scrapper/sync.log</div>
+  </div>
+  <div class="output-box">
+    <strong>📋 sync_launchd.log</strong>
+    <div style="margin-top:6px;">stdout/stderr captured by launchd when running non-interactively</div>
+    <div class="path">novel-web-scrapper/sync_launchd.log</div>
+  </div>
+</div>
+
+<!-- Legend -->
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div> launchd: runs missed jobs after wake from sleep</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#4ade80"></div> Each pipeline has its own .db file (DuckDB single-writer)</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f472b6"></div> Optional: Discord webhook notification after each run</div>
+</div>
+
+</body>
+</html>

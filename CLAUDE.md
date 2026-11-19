@@ -1,23 +1,23 @@
 # Web Scraper Suite
 
-Six scrapers that track content with DuckDB and sync to Obsidian. Always run via `uv run python <script> <command>`.
+Six scrapers that track content with DuckDB and sync to Obsidian. Always run via `uv run scraper <source> <command>` (installed console script; works from any directory).
 
 ## Scrapers
 
-| Script | Source | DB | Tags |
+| Command | Source | DB | Tags |
 |--------|--------|-----|------|
-| `scrape_novels.py` | Web novels (3 sites) | `novels.db` | `book/novel` |
-| `scrape_blogs.py` | Databricks blog + glossary | `blogs.db` | `clippings`, `databricks` |
-| `scrape_medium.py` | Medium RSS by username | `medium.db` | `clippings`, `medium` |
-| `scrape_raindrop.py` | Raindrop.io bookmarks | `raindrop.db` | `clippings`, `raindrop` |
-| `scrape_snowflake.py` | Snowflake blog | `snowflake.db` | `clippings`, `snowflake` |
-| `scrape_docs.py` | Docs sites (Snowflake, Soda, AWS, Databricks, Claude Code) | `docs.db` | `clippings`, `documentation` |
+| `scraper novels` | Web novels (3 sites) | `data/db/novels.db` | `book/novel` |
+| `scraper blogs` | Databricks blog + glossary | `data/db/blogs.db` | `clippings`, `databricks` |
+| `scraper medium` | Medium RSS by username | `data/db/medium.db` | `clippings`, `medium` |
+| `scraper raindrop` | Raindrop.io bookmarks | `data/db/raindrop.db` | `clippings`, `raindrop` |
+| `scraper snowflake` | Snowflake blog | `data/db/snowflake.db` | `clippings`, `snowflake` |
+| `scraper docs` | Docs sites (Snowflake, Soda, AWS, Databricks, Claude Code) | `data/db/docs.db` | `clippings`, `documentation` |
 
-Each DB is separate because DuckDB is single-writer. Exception: Raindrop→Medium routing writes pending rows into `medium.db`.
+Each DB is separate because DuckDB is single-writer. Exception: Raindrop→Medium routing writes pending rows into `data/db/medium.db`.
 
 ---
 
-## Novels (`scrape_novels.py`)
+## Novels (`scraper novels`)
 
 ### Supported sites
 | Site | URL pattern |
@@ -28,25 +28,25 @@ Each DB is separate because DuckDB is single-writer. Exception: Raindrop→Mediu
 
 ### Commands
 ```bash
-uv run python scrape_novels.py add --url "<URL>" --name "Novel Name"
-uv run python scrape_novels.py remove "Novel Name"
-uv run python scrape_novels.py list [--json]
-uv run python scrape_novels.py check [--name "Novel"] [--json]
-uv run python scrape_novels.py sync --all [--sequential]
-uv run python scrape_novels.py sync --name "Novel Name"
-uv run python scrape_novels.py move --all
-uv run python scrape_novels.py scan-obsidian          # import from Obsidian folder
-uv run python scrape_novels.py config show
-uv run python scrape_novels.py config set obsidian_vault "/path"
-uv run python scrape_novels.py config set scraper.max_workers 6
+uv run scraper novels add --url "<URL>" --name "Novel Name"
+uv run scraper novels remove "Novel Name"
+uv run scraper novels list [--json]
+uv run scraper novels check [--name "Novel"] [--json]
+uv run scraper novels sync --all [--sequential]
+uv run scraper novels sync --name "Novel Name"
+uv run scraper novels move --all
+uv run scraper novels scan-obsidian          # import from Obsidian folder
+uv run scraper novels config show
+uv run scraper novels config set obsidian_vault "/path"
+uv run scraper novels config set scraper.max_workers 6
 ```
 
 ### Config (`config.toml` → `[paths]` + `[scraper]`)
 ```toml
 [paths]
-staging_dir = "novels_obsidian"
+staging_dir = "data/staging/novels"
 obsidian_vault = "/path/to/vault/Novels"
-database = "novels.db"
+database = "data/db/novels.db"
 
 [scraper]
 delay = 1.5
@@ -69,27 +69,27 @@ sync_logs (id, novel_id, checked_at, latest_available, new_chapters_found, ...)
 
 ---
 
-## Databricks Blog (`scrape_blogs.py`)
+## Databricks Blog (`scraper blogs`)
 
 Fetches Gatsby page-data JSON directly — no browser needed. Covers blog posts and glossary pages.
 
 ### Commands
 ```bash
-uv run python scrape_blogs.py discover
-uv run python scrape_blogs.py scrape [--parallel] [--workers 8] [--limit 50] [--slug "slug"]
-uv run python scrape_blogs.py list [--status pending|downloaded|failed] [--json]
-uv run python scrape_blogs.py status
-uv run python scrape_blogs.py move --all
-uv run python scrape_blogs.py retry                   # reset failed → pending
-uv run python scrape_blogs.py config show
-uv run python scrape_blogs.py config set obsidian_vault "/path"
+uv run scraper blogs discover
+uv run scraper blogs scrape [--parallel] [--workers 8] [--limit 50] [--slug "slug"]
+uv run scraper blogs list [--status pending|downloaded|failed] [--json]
+uv run scraper blogs status
+uv run scraper blogs move --all
+uv run scraper blogs retry                   # reset failed → pending
+uv run scraper blogs config show
+uv run scraper blogs config set obsidian_vault "/path"
 ```
 
 ### Config (`[blogs]`)
 ```toml
-staging_dir = "blogs_obsidian"
+staging_dir = "data/staging/blogs"
 obsidian_vault = ""
-database = "blogs.db"
+database = "data/db/blogs.db"
 delay = 1.0
 max_retries = 3
 max_workers = 4
@@ -107,29 +107,29 @@ Statuses: `pending` → `downloaded` | `failed`. `content_type`: `blog` | `gloss
 
 ---
 
-## Medium (`scrape_medium.py`)
+## Medium (`scraper medium`)
 
 Uses RSS feed (`medium.com/feed/@username`). Discover stores full HTML in DB; scrape converts locally (no network needed).
 
 ### Commands
 ```bash
-uv run python scrape_medium.py add-user USERNAME
-uv run python scrape_medium.py remove-user USERNAME
-uv run python scrape_medium.py discover [--user USERNAME]
-uv run python scrape_medium.py scrape [--parallel] [--workers 8] [--limit N] [--slug "slug"]
-uv run python scrape_medium.py list [--status ...] [--user USERNAME] [--json]
-uv run python scrape_medium.py status [--user USERNAME]
-uv run python scrape_medium.py move --all
-uv run python scrape_medium.py retry
-uv run python scrape_medium.py config set sid "COOKIE"    # for member-only posts
-uv run python scrape_medium.py config set uid "COOKIE"
+uv run scraper medium add-user USERNAME
+uv run scraper medium remove-user USERNAME
+uv run scraper medium discover [--user USERNAME]
+uv run scraper medium scrape [--parallel] [--workers 8] [--limit N] [--slug "slug"]
+uv run scraper medium list [--status ...] [--user USERNAME] [--json]
+uv run scraper medium status [--user USERNAME]
+uv run scraper medium move --all
+uv run scraper medium retry
+uv run scraper medium config set sid "COOKIE"    # for member-only posts
+uv run scraper medium config set uid "COOKIE"
 ```
 
 ### Config (`[medium]`)
 ```toml
-staging_dir = "medium_obsidian"
+staging_dir = "data/staging/medium"
 obsidian_vault = ""
-database = "medium.db"
+database = "data/db/medium.db"
 delay = 1.0
 max_retries = 3
 max_workers = 4
@@ -148,22 +148,22 @@ medium_sync_logs (id, synced_at, username, total_in_feed, new_posts_found,
 
 ---
 
-## Raindrop (`scrape_raindrop.py`)
+## Raindrop (`scraper raindrop`)
 
-Fetches via Raindrop REST API. Medium URLs → routed to `medium.db`. YouTube URLs → transcript via `youtube-transcript-api`, saved to `YouTube/` subfolder with `youtube` tag.
+Fetches via Raindrop REST API. Medium URLs → routed to `data/db/medium.db`. YouTube URLs → transcript via `youtube-transcript-api`, saved to `YouTube/` subfolder with `youtube` tag.
 
 ### Commands
 ```bash
-uv run python scrape_raindrop.py discover [--no-route-medium]
-uv run python scrape_raindrop.py scrape [--parallel] [--workers 8] [--limit N] [--id ID]
-uv run python scrape_raindrop.py list [--status pending|downloaded|failed|skipped_medium] [--json]
-uv run python scrape_raindrop.py status
-uv run python scrape_raindrop.py move --all
-uv run python scrape_raindrop.py retry
-uv run python scrape_raindrop.py fix [--json] [--id ID] [--limit N]   # diagnose failures
-uv run python scrape_raindrop.py config set test_token "TOKEN"
-uv run python scrape_raindrop.py config set obsidian_vault "/path"
-uv run python scrape_raindrop.py config set route_medium false
+uv run scraper raindrop discover [--no-route-medium]
+uv run scraper raindrop scrape [--parallel] [--workers 8] [--limit N] [--id ID]
+uv run scraper raindrop list [--status pending|downloaded|failed|skipped_medium] [--json]
+uv run scraper raindrop status
+uv run scraper raindrop move --all
+uv run scraper raindrop retry
+uv run scraper raindrop fix [--json] [--id ID] [--limit N]   # diagnose failures
+uv run scraper raindrop config set test_token "TOKEN"
+uv run scraper raindrop config set obsidian_vault "/path"
+uv run scraper raindrop config set route_medium false
 ```
 
 API token: https://app.raindrop.io/settings/integrations → Create new app → Test token.
@@ -171,9 +171,9 @@ API token: https://app.raindrop.io/settings/integrations → Create new app → 
 ### Config (`[raindrop]`)
 ```toml
 test_token = ""
-staging_dir = "raindrop_obsidian"
+staging_dir = "data/staging/raindrop"
 obsidian_vault = ""
-database = "raindrop.db"
+database = "data/db/raindrop.db"
 delay = 1.0
 max_retries = 3
 max_workers = 4
@@ -196,26 +196,26 @@ Statuses: `pending` → `downloaded` | `failed` | `skipped_medium`.
 
 ---
 
-## Snowflake Blog (`scrape_snowflake.py`)
+## Snowflake Blog (`scraper snowflake`)
 
 Discovers from Snowflake XML sitemap, scrapes HTML via BeautifulSoup.
 
 ### Commands
 ```bash
-uv run python scrape_snowflake.py discover
-uv run python scrape_snowflake.py scrape [--parallel] [--workers 8] [--limit N]
-uv run python scrape_snowflake.py list [--status ...] [--json]
-uv run python scrape_snowflake.py status
-uv run python scrape_snowflake.py move --all
-uv run python scrape_snowflake.py retry
-uv run python scrape_snowflake.py config set obsidian_vault "/path"
+uv run scraper snowflake discover
+uv run scraper snowflake scrape [--parallel] [--workers 8] [--limit N]
+uv run scraper snowflake list [--status ...] [--json]
+uv run scraper snowflake status
+uv run scraper snowflake move --all
+uv run scraper snowflake retry
+uv run scraper snowflake config set obsidian_vault "/path"
 ```
 
 ### Config (`[snowflake]`)
 ```toml
-staging_dir = "snowflake_obsidian"
+staging_dir = "data/staging/snowflake"
 obsidian_vault = ""
-database = "snowflake.db"
+database = "data/db/snowflake.db"
 delay = 1.5
 max_retries = 3
 max_workers = 4
@@ -232,7 +232,7 @@ snowflake_sync_logs (id, synced_at, total_in_sitemap, new_posts_found,
 
 ---
 
-## Docs (`scrape_docs.py`)
+## Docs (`scraper docs`)
 
 Shared DB across all doc sites. Site key distinguishes records.
 
@@ -247,22 +247,22 @@ Shared DB across all doc sites. Site key distinguishes records.
 
 ### Commands
 ```bash
-uv run python scrape_docs.py discover [--site KEY]
-uv run python scrape_docs.py scrape [--parallel] [--workers 8] [--site KEY] [--limit N] [--slug PATH]
-uv run python scrape_docs.py list [--site KEY] [--status ...] [--json]
-uv run python scrape_docs.py status [--site KEY]
-uv run python scrape_docs.py move --all [--site KEY]
-uv run python scrape_docs.py retry [--site KEY]
-uv run python scrape_docs.py config set obsidian_vault "/path"
-uv run python scrape_docs.py config set aws_paths '["AmazonS3/latest/userguide"]'
-uv run python scrape_docs.py config set databricks_paths '["aws/en"]'
+uv run scraper docs discover [--site KEY]
+uv run scraper docs scrape [--parallel] [--workers 8] [--site KEY] [--limit N] [--slug PATH]
+uv run scraper docs list [--site KEY] [--status ...] [--json]
+uv run scraper docs status [--site KEY]
+uv run scraper docs move --all [--site KEY]
+uv run scraper docs retry [--site KEY]
+uv run scraper docs config set obsidian_vault "/path"
+uv run scraper docs config set aws_paths '["AmazonS3/latest/userguide"]'
+uv run scraper docs config set databricks_paths '["aws/en"]'
 ```
 
 ### Config (`[docs]`)
 ```toml
-staging_dir = "docs_obsidian"
+staging_dir = "data/staging/docs"
 obsidian_vault = ""
-database = "docs.db"
+database = "data/db/docs.db"
 delay = 1.0
 max_retries = 3
 max_workers = 4
@@ -287,7 +287,7 @@ doc_sync_logs (id, synced_at, site, total_discovered, new_pages_found,
 
 ---
 
-## Daily Sync (`sync_all.sh`)
+## Daily Sync (`scripts/sync_all.sh`)
 
 Runs all 6 pipelines in parallel via `bash & + wait`. Replaces Docker/n8n.
 
@@ -300,22 +300,22 @@ Runs all 6 pipelines in parallel via `bash & + wait`. Replaces Docker/n8n.
 ### Setup
 ```bash
 # Set vault paths (save in config.local.toml)
-uv run python scrape_novels.py config set obsidian_vault "/path/to/Novels"
-uv run python scrape_blogs.py config set obsidian_vault "/path/to/Clippings"
-uv run python scrape_medium.py config set obsidian_vault "/path/to/Clippings"
-uv run python scrape_raindrop.py config set obsidian_vault "/path/to/Clippings"
-uv run python scrape_snowflake.py config set obsidian_vault "/path/to/Clippings"
-uv run python scrape_docs.py config set obsidian_vault "/path/to/Docs"
+uv run scraper novels config set obsidian_vault "/path/to/Novels"
+uv run scraper blogs config set obsidian_vault "/path/to/Clippings"
+uv run scraper medium config set obsidian_vault "/path/to/Clippings"
+uv run scraper raindrop config set obsidian_vault "/path/to/Clippings"
+uv run scraper snowflake config set obsidian_vault "/path/to/Clippings"
+uv run scraper docs config set obsidian_vault "/path/to/Docs"
 
 # API tokens
-uv run python scrape_raindrop.py config set test_token "TOKEN"
-uv run python scrape_medium.py config set sid "SID" && uv run python scrape_medium.py config set uid "UID"
+uv run scraper raindrop config set test_token "TOKEN"
+uv run scraper medium config set sid "SID" && uv run scraper medium config set uid "UID"
 
 # Test run
-./sync_all.sh
+./scripts/sync_all.sh
 
-# Schedule via launchd (daily 3AM)
-cp com.scraper.sync.plist ~/Library/LaunchAgents/
+# Schedule via launchd (daily 2 AM)
+cp launchd/com.scraper.sync.plist ~/Library/LaunchAgents/
 launchctl load ~/Library/LaunchAgents/com.scraper.sync.plist
 
 # Discord webhook (optional) — create .env.local:
@@ -325,33 +325,53 @@ launchctl load ~/Library/LaunchAgents/com.scraper.sync.plist
 ### Logs
 | File | Contents |
 |------|----------|
-| `sync.log` | Timestamped summary + full pipeline output |
-| `sync_launchd.log` | launchd stdout/stderr |
+| `data/logs/sync.log` | Timestamped summary + full pipeline output |
+| `data/logs/sync_launchd.log` | launchd stdout/stderr |
 
 ### Troubleshooting
 ```bash
 # Per-pipeline status
-uv run python scrape_novels.py list
-uv run python scrape_blogs.py status
-uv run python scrape_raindrop.py status
-uv run python scrape_docs.py status
+uv run scraper novels list
+uv run scraper blogs status
+uv run scraper raindrop status
+uv run scraper docs status
 
 # Diagnose Raindrop failures
-uv run python scrape_raindrop.py fix [--json]
-uv run python scrape_raindrop.py retry
+uv run scraper raindrop fix [--json]
+uv run scraper raindrop retry
 
 # Retry failed posts (any scraper)
-uv run python scrape_<name>.py retry
+uv run scraper <source> retry
 
 # Medium cookies expired → refresh sid/uid from Chrome → F12 → Application → Cookies → medium.com
-uv run python scrape_medium.py config set sid "NEW_SID"
-uv run python scrape_medium.py config set uid "NEW_UID"
+uv run scraper medium config set sid "NEW_SID"
+uv run scraper medium config set uid "NEW_UID"
 ```
 
 ---
 
-## Config files
-- `config.toml` — defaults (committed)
-- `config.local.toml` — machine overrides (gitignored)
-- `novels.db` — tracked in git
-- `blogs.db`, `medium.db`, `raindrop.db`, `docs.db`, `snowflake.db` — gitignored
+## Layout
+
+```
+src/scraper/
+  cli.py            # `scraper <source> <command>` entry point
+  paths.py          # PROJECT_ROOT, resolve_path/stored_path (nothing depends on the cwd)
+  core/             # shared: config (TOML layering), db (DuckDB connect), obsidian (vault copy, filenames)
+  sources/          # one module per source: novels, blogs, medium, raindrop, snowflake, docs
+tests/              # pytest: golden markdown snapshots, config, vault move, paths
+scripts/sync_all.sh # daily pipeline (reads [sync] in config.toml)
+launchd/            # macOS schedule (com.scraper.sync.plist, 2 AM daily)
+docs/               # diagrams
+data/db/            # DuckDB files (only novels.db is tracked in git)
+data/staging/       # downloaded notes before they are copied to the vault (gitignored, can be GBs)
+data/logs/          # sync.log, sync_launchd.log (gitignored)
+config.toml         # defaults (committed); config.local.toml = machine overrides (gitignored)
+```
+
+**Vault safety:** `move` never overwrites a file already in the vault. If a note with the same name exists (e.g. you added wikilinks), it is kept and the new download is saved next to it as `<name> (new).md`.
+
+Notes for changes:
+- Paths in config are relative to the project root (see `paths.py`), never the cwd. DB `file_path` values are stored project-relative (`stored_path`) and read back with `resolve_path`.
+- Shared behaviour lives in `core/`; per-source modules should only hold source-specific parsing and routing.
+- HTML→markdown converters are pinned by golden snapshots in `tests/golden/`; update them deliberately (`UPDATE_GOLDEN=1` for the config snapshot).
+- `novels.db` is tracked in git; the other DBs and all staging data are gitignored.

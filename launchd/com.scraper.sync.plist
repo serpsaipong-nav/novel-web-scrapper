@@ -7,7 +7,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>/bin/bash</string>
-        <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/sync_all.sh</string>
+        <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/scripts/sync_all.sh</string>
     </array>
     <key>StartCalendarInterval</key>
     <dict>
@@ -17,9 +17,9 @@
         <integer>0</integer>
     </dict>
     <key>StandardOutPath</key>
-    <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/sync_launchd.log</string>
+    <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/data/logs/sync_launchd.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/sync_launchd.log</string>
+    <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/data/logs/sync_launchd.log</string>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>

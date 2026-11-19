@@ -2,12 +2,15 @@
 # Daily scraper pipeline — pipelines controlled by [sync] in config.toml
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$SCRIPT_DIR"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
 
-LOG_FILE="$SCRIPT_DIR/sync.log"
+LOG_DIR="$REPO_ROOT/data/logs"
+mkdir -p "$LOG_DIR"
+LOG_FILE="$LOG_DIR/sync.log"
 TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
 
-[ -f "$SCRIPT_DIR/.env.local" ] && source "$SCRIPT_DIR/.env.local"
+[ -f "$REPO_ROOT/.env.local" ] && source "$REPO_ROOT/.env.local"
 
 # Unbuffered so per-chapter/post progress lands in the outfiles live
 export PYTHONUNBUFFERED=1
@@ -250,7 +253,7 @@ if [ "$INTERACTIVE" = true ]; then
     format_status "$label" "${st:-failed}" "$el"
   done < "$MANIFEST"
   print ""
-  print "${DIM}Done in ${TOTAL_ELAPSED}s — logged to sync.log${RESET}"
+  print "${DIM}Done in ${TOTAL_ELAPSED}s — logged to data/logs/sync.log${RESET}"
 fi
 
 # Append full output to log
