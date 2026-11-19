@@ -26,6 +26,7 @@ import argparse
 import threading
 from pathlib import Path
 
+from scraper.core.markdown import MarkdownTableMixin, parse_fragment
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
@@ -288,7 +289,7 @@ class BlogDatabase:
 # Databricks Blog Scraper
 # =============================================================================
 
-class DatabricksBlogScraper:
+class DatabricksBlogScraper(MarkdownTableMixin):
     """Handles sitemap parsing and blog content extraction via Gatsby page-data JSON.
 
     Databricks blog is a Gatsby site backed by Drupal CMS. Each blog post has a
@@ -685,7 +686,7 @@ class DatabricksBlogScraper:
 
     def _html_to_markdown(self, html):
         """Convert body HTML string to markdown"""
-        soup = BeautifulSoup(html, 'html.parser')
+        soup = parse_fragment(html)
         lines = []
         for child in soup.children:
             if hasattr(child, 'name') and child.name:
@@ -854,29 +855,6 @@ class DatabricksBlogScraper:
                 if text:
                     parts.append(text)
         return ''.join(parts)
-
-    def _table_to_markdown(self, table, lines):
-        """Convert HTML table to markdown table"""
-        rows = []
-        for tr in table.find_all('tr'):
-            cells = [td.get_text(strip=True).replace('|', '\\|')
-                     for td in tr.find_all(['th', 'td'])]
-            if cells:
-                rows.append(cells)
-
-        if not rows:
-            return
-
-        max_cols = max(len(r) for r in rows)
-        for row in rows:
-            while len(row) < max_cols:
-                row.append('')
-
-        lines.append('| ' + ' | '.join(rows[0]) + ' |')
-        lines.append('| ' + ' | '.join(['---'] * max_cols) + ' |')
-        for row in rows[1:]:
-            lines.append('| ' + ' | '.join(row) + ' |')
-
 
 # =============================================================================
 # Blog Manager (Orchestrator)

@@ -26,6 +26,7 @@ import argparse
 import threading
 from pathlib import Path
 
+from scraper.core.markdown import MarkdownTableMixin
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
@@ -265,7 +266,7 @@ class SnowflakeDatabase:
 # Snowflake Blog Scraper
 # =============================================================================
 
-class SnowflakeScraper:
+class SnowflakeScraper(MarkdownTableMixin):
     """Handles sitemap discovery and blog content extraction via HTML parsing.
 
     Snowflake's blog is a standard web application. We fetch blog post URLs
@@ -448,7 +449,7 @@ class SnowflakeScraper:
                     return None
 
                 resp.raise_for_status()
-                soup = BeautifulSoup(resp.text, 'html.parser')
+                soup = BeautifulSoup(resp.text, 'lxml')
                 return self._parse_article(soup, url)
 
             except requests.exceptions.RequestException:
@@ -820,29 +821,6 @@ class SnowflakeScraper:
                 if text:
                     parts.append(text)
         return ''.join(parts)
-
-    def _table_to_markdown(self, table, lines):
-        """Convert HTML table to markdown table"""
-        rows = []
-        for tr in table.find_all('tr'):
-            cells = [td.get_text(strip=True).replace('|', '\\|')
-                     for td in tr.find_all(['th', 'td'])]
-            if cells:
-                rows.append(cells)
-
-        if not rows:
-            return
-
-        max_cols = max(len(r) for r in rows)
-        for row in rows:
-            while len(row) < max_cols:
-                row.append('')
-
-        lines.append('| ' + ' | '.join(rows[0]) + ' |')
-        lines.append('| ' + ' | '.join(['---'] * max_cols) + ' |')
-        for row in rows[1:]:
-            lines.append('| ' + ' | '.join(row) + ' |')
-
 
 # =============================================================================
 # Snowflake Manager (Orchestrator)

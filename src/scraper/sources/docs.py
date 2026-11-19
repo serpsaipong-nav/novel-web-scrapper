@@ -27,6 +27,7 @@ import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from scraper.core.markdown import MarkdownTableMixin
 from scraper.core.db import connect as connect_db
 from scraper.core.config import SectionConfig
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault
@@ -312,15 +313,13 @@ def register_site(key):
 # Base Site Scraper
 # =============================================================================
 
-class BaseSiteScraper(ABC):
+class BaseSiteScraper(MarkdownTableMixin, ABC):
     """Abstract base class for documentation site scrapers"""
 
     SITE_KEY = ''
     SITE_LABEL = ''
     BASE_URL = ''
 
-    # Widest markdown table worth emitting; anything beyond this is malformed markup
-    MAX_TABLE_COLS = 64
 
     def __init__(self):
         self.session = requests.Session()
@@ -636,36 +635,6 @@ class BaseSiteScraper(ABC):
                 if text:
                     parts.append(text)
         return ''.join(parts)
-
-    def _table_to_markdown(self, table, lines):
-        """Convert HTML table to markdown table"""
-        rows = []
-        for tr in table.find_all('tr'):
-            # Rows owned by a nested table, or re-nested inside another row by a
-            # lenient parser fed unclosed </tr>/</td>, would otherwise hoist every
-            # descendant cell into one row — padding the whole grid to that width
-            # and turning a large table into gigabytes of markdown.
-            if tr.find_parent('table') is not table or tr.find_parent('tr') is not None:
-                continue
-            cells = [td.get_text(strip=True).replace('|', '\\|').replace('\n', ' ')
-                     for td in tr.find_all(['th', 'td'], recursive=False)]
-            if cells:
-                rows.append(cells)
-
-        if not rows:
-            return
-
-        max_cols = min(max(len(r) for r in rows), self.MAX_TABLE_COLS)
-        for row in rows:
-            del row[max_cols:]
-            while len(row) < max_cols:
-                row.append('')
-
-        lines.append('| ' + ' | '.join(rows[0]) + ' |')
-        lines.append('| ' + ' | '.join(['---'] * max_cols) + ' |')
-        for row in rows[1:]:
-            lines.append('| ' + ' | '.join(row) + ' |')
-
 
 # =============================================================================
 # Snowflake Scraper
