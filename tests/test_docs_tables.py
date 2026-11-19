@@ -1,17 +1,14 @@
-#!/usr/bin/env python3
-"""
-Regression tests for scrape_docs.py HTML table conversion.
+"""Regression tests for docs HTML table conversion.
 
 Databricks docs omit the optional </tr> and </td> tags. Python's html.parser
 nested every row inside the previous one, so each markdown row repeated all
 later rows: 319 pages grew to 82 GB (one release-notes page was 2 GB).
-
-Run: .venv/bin/python -m unittest test_scrape_docs
 """
-
 import unittest
 
-from scrape_docs import BaseSiteScraper
+from conftest import load_source
+
+BaseSiteScraper = load_source("docs").BaseSiteScraper
 
 
 class _Converter(BaseSiteScraper):
@@ -66,6 +63,7 @@ class TableToMarkdownTests(unittest.TestCase):
         lines = _table_lines(self.converter._html_to_markdown(html))
 
         self.assertEqual(lines[1].count('---'), BaseSiteScraper.MAX_TABLE_COLS)
+
 
 
 if __name__ == '__main__':
