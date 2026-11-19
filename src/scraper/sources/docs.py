@@ -22,13 +22,13 @@ import sys
 import json
 import time
 import signal
-import shutil
 import argparse
 import threading
 from abc import ABC, abstractmethod
 from pathlib import Path
 
 from scraper.core.config import SectionConfig
+from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault
 from scraper.paths import resolve_path
 from datetime import datetime
 from urllib.parse import urlparse, urljoin
@@ -2073,16 +2073,10 @@ class DocsManager:
             print()
 
     def move_to_obsidian(self, all_pages=False, site=None):
-        """Move downloaded pages to Obsidian vault"""
-        obsidian_path = self.config.obsidian_vault
+        """Move downloaded pages to Obsidian vault (existing vault files are never overwritten)"""
+        obsidian_path = require_vault(self.config.obsidian_vault,
+                                      "scraper docs config set obsidian_vault /path/to/vault")
         if not obsidian_path:
-            print("Error: Obsidian vault path not configured")
-            print("Run: scrape_docs.py config set obsidian_vault /path/to/vault")
-            return
-
-        obsidian_path = Path(obsidian_path).expanduser()
-        if not obsidian_path.exists():
-            print(f"Error: Obsidian vault path does not exist: {obsidian_path}")
             return
 
         with self.db:
@@ -2093,6 +2087,7 @@ class DocsManager:
                 return
 
             moved_count = 0
+            kept = 0
             for page in pages:
                 src_file = Path(page['file_path'])
                 if not src_file.exists():
@@ -2104,9 +2099,8 @@ class DocsManager:
                 except ValueError:
                     rel_path = Path(page['site'].capitalize()) / src_file.name
 
-                dst_file = obsidian_path / rel_path
-                dst_file.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src_file, dst_file)
+                outcome = copy_into_vault(src_file, obsidian_path / rel_path)
+                kept += outcome == KEPT_EXISTING
                 moved_count += 1
 
             # Mark all as moved
@@ -2114,7 +2108,7 @@ class DocsManager:
                 site_slugs = [p['slug'] for p in pages if p['site'] == site_key]
                 self.db.mark_moved(site_key, site_slugs)
 
-        print(f"Moved {moved_count} pages to: {obsidian_path}")
+        print(f"Moved {moved_count} pages to: {obsidian_path}{kept_note(kept)}")
 
     def retry_failed(self, site=None, force=False):
         """Reset failed (or all downloaded) pages to pending"""

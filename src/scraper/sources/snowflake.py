@@ -22,12 +22,12 @@ import sys
 import json
 import time
 import signal
-import shutil
 import argparse
 import threading
 from pathlib import Path
 
 from scraper.core.config import SectionConfig
+from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
 from scraper.paths import resolve_path
 from datetime import datetime
 from xml.etree import ElementTree
@@ -1072,7 +1072,7 @@ class SnowflakeManager:
         output_dir.mkdir(parents=True, exist_ok=True)
 
         title = result['title'] or slug
-        safe_title = re.sub(r'[<>:"/\\|?*]', '', title)
+        safe_title = safe_filename(title)
         safe_title = re.sub(r'\s+', ' ', safe_title).strip()
         filepath = output_dir / f"{safe_title}.md"
 
@@ -1152,16 +1152,10 @@ class SnowflakeManager:
         print()
 
     def move_to_obsidian(self, all_posts=False):
-        """Move downloaded posts to Obsidian vault"""
-        obsidian_path = self.config.obsidian_vault
+        """Move downloaded posts to Obsidian vault (existing vault files are never overwritten)"""
+        obsidian_path = require_vault(self.config.obsidian_vault,
+                                      "scraper snowflake config set obsidian_vault /path/to/vault")
         if not obsidian_path:
-            print("Error: Obsidian vault path not configured")
-            print("Run: scrape_snowflake.py config set obsidian_vault /path/to/vault")
-            return
-
-        obsidian_path = Path(obsidian_path).expanduser()
-        if not obsidian_path.exists():
-            print(f"Error: Obsidian vault path does not exist: {obsidian_path}")
             return
 
         with self.db:
@@ -1172,19 +1166,18 @@ class SnowflakeManager:
             return
 
         moved_slugs = []
+        kept = 0
         for post in posts:
             src_file = Path(post['file_path'])
             if src_file.exists():
-                dst_dir = obsidian_path / 'Snowflake'
-                dst_dir.mkdir(parents=True, exist_ok=True)
-                dst_file = dst_dir / src_file.name
-                shutil.copy2(src_file, dst_file)
+                outcome = copy_into_vault(src_file, obsidian_path / 'Snowflake' / src_file.name)
+                kept += outcome == KEPT_EXISTING
                 moved_slugs.append(post['slug'])
 
         with self.db:
             self.db.mark_moved(moved_slugs)
 
-        print(f"Moved {len(moved_slugs)} posts to: {obsidian_path}")
+        print(f"Moved {len(moved_slugs)} posts to: {obsidian_path}{kept_note(kept)}")
 
     def retry_failed(self):
         """Reset failed posts to pending"""

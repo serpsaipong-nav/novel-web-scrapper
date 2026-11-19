@@ -23,12 +23,12 @@ import sys
 import json
 import time
 import signal
-import shutil
 import argparse
 import threading
 from pathlib import Path
 
 from scraper.core.config import SectionConfig
+from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
 from scraper.paths import resolve_path
 from datetime import datetime
 from urllib.parse import urlparse
@@ -1009,7 +1009,7 @@ class RaindropManager:
         token = self.config.test_token
         if not token:
             print("Error: Raindrop API token not configured")
-            print("Run: scrape_raindrop.py config set test_token YOUR_TOKEN")
+            print("Run: scraper raindrop config set test_token YOUR_TOKEN")
             print()
             print("To get a test token:")
             print("1. Go to https://app.raindrop.io/settings/integrations")
@@ -1404,7 +1404,7 @@ class RaindropManager:
         output_dir.mkdir(parents=True, exist_ok=True)
 
         title = result.get('title') or bookmark.get('title') or 'Untitled'
-        safe_title = re.sub(r'[<>:"/\\|?*]', '', title)
+        safe_title = safe_filename(title)
         safe_title = re.sub(r'\s+', ' ', safe_title).strip()
         if len(safe_title) > 200:
             safe_title = safe_title[:200]
@@ -1510,16 +1510,10 @@ class RaindropManager:
         print()
 
     def move_to_obsidian(self, all_bookmarks=False):
-        """Move downloaded bookmarks to Obsidian vault"""
-        obsidian_path = self.config.obsidian_vault
+        """Move downloaded bookmarks to Obsidian vault (existing vault files are never overwritten)"""
+        obsidian_path = require_vault(self.config.obsidian_vault,
+                                      "scraper raindrop config set obsidian_vault /path/to/vault")
         if not obsidian_path:
-            print("Error: Obsidian vault path not configured")
-            print("Run: scrape_raindrop.py config set obsidian_vault /path/to/vault")
-            return
-
-        obsidian_path = Path(obsidian_path).expanduser()
-        if not obsidian_path.exists():
-            print(f"Error: Obsidian vault path does not exist: {obsidian_path}")
             return
 
         with self.db:
@@ -1530,23 +1524,20 @@ class RaindropManager:
             return
 
         moved_ids = []
+        kept = 0
         for bm in bookmarks:
             src_file = Path(bm['file_path'])
             if src_file.exists():
                 # Route YouTube files to YouTube subfolder, others to Raindrop
-                if '/YouTube/' in bm['file_path']:
-                    dst_dir = obsidian_path / 'YouTube'
-                else:
-                    dst_dir = obsidian_path / 'Raindrop'
-                dst_dir.mkdir(parents=True, exist_ok=True)
-                dst_file = dst_dir / src_file.name
-                shutil.copy2(src_file, dst_file)
+                subfolder = 'YouTube' if '/YouTube/' in bm['file_path'] else 'Raindrop'
+                outcome = copy_into_vault(src_file, obsidian_path / subfolder / src_file.name)
+                kept += outcome == KEPT_EXISTING
                 moved_ids.append(bm['raindrop_id'])
 
         with self.db:
             self.db.mark_moved(moved_ids)
 
-        print(f"Moved {len(moved_ids)} bookmarks to: {obsidian_path}")
+        print(f"Moved {len(moved_ids)} bookmarks to: {obsidian_path}{kept_note(kept)}")
 
     def retry_failed(self):
         """Reset failed bookmarks to pending"""

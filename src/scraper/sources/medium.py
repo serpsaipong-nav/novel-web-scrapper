@@ -23,13 +23,13 @@ import sys
 import json
 import time
 import signal
-import shutil
 import argparse
 import threading
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from scraper.core.config import SectionConfig
+from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
 from scraper.paths import resolve_path
 from urllib.parse import urlparse
 from datetime import datetime
@@ -1000,7 +1000,7 @@ class MediumManager:
         users = [username.lstrip('@')] if username else self.config.users
         if not users:
             print("No users to discover. Add a user first:")
-            print("  scrape_medium.py add-user <username>")
+            print("  scraper medium add-user <username>")
             return
 
         total_new = 0
@@ -1295,7 +1295,7 @@ class MediumManager:
 
         # Filename based on title (sanitized)
         title = post.get('title') or post['slug']
-        safe_title = re.sub(r'[<>:"/\\|?*]', '', title)
+        safe_title = safe_filename(title)
         safe_title = re.sub(r'\s+', ' ', safe_title).strip()
         filepath = output_dir / f"{safe_title}.md"
 
@@ -1404,20 +1404,13 @@ class MediumManager:
         print()
 
     def move_to_obsidian(self, all_posts=False):
-        """Move downloaded posts to Obsidian vault"""
-        obsidian_path = self.config.obsidian_vault
+        """Move downloaded posts to Obsidian vault (existing vault files are never overwritten)"""
+        obsidian_path = require_vault(self.config.obsidian_vault,
+                                      "scraper medium config set obsidian_vault /path/to/vault")
         if not obsidian_path:
-            print("Error: Obsidian vault path not configured")
-            print("Run: scrape_medium.py config set obsidian_vault /path/to/vault")
-            return
-
-        obsidian_path = Path(obsidian_path).expanduser()
-        if not obsidian_path.exists():
-            print(f"Error: Obsidian vault path does not exist: {obsidian_path}")
             return
 
         dst_dir = obsidian_path / 'Medium'
-        dst_dir.mkdir(parents=True, exist_ok=True)
 
         with self.db:
             posts = self.db.get_unmoved_posts()
@@ -1427,17 +1420,18 @@ class MediumManager:
             return
 
         moved_slugs = []
+        kept = 0
         for post in posts:
             src_file = Path(post['file_path'])
             if src_file.exists():
-                dst_file = dst_dir / src_file.name
-                shutil.copy2(src_file, dst_file)
+                outcome = copy_into_vault(src_file, dst_dir / src_file.name)
+                kept += outcome == KEPT_EXISTING
                 moved_slugs.append(post['slug'])
 
         with self.db:
             self.db.mark_moved(moved_slugs)
 
-        print(f"Moved {len(moved_slugs)} posts to: {dst_dir}")
+        print(f"Moved {len(moved_slugs)} posts to: {dst_dir}{kept_note(kept)}")
 
     def retry_failed(self):
         """Reset failed posts to pending"""
@@ -1481,7 +1475,7 @@ class MediumManager:
 
     @staticmethod
     def _safe_filename(title):
-        s = re.sub(r'[<>:"/\\|?*]', '', title)
+        s = safe_filename(title)
         return re.sub(r'\s+', ' ', s).strip()
 
     def link_series(self, vault=False):

@@ -1557,7 +1557,7 @@ class NovelManager:
         obsidian_path = self.config.obsidian_vault
         if not obsidian_path:
             print("Error: Obsidian vault path not configured")
-            print("Run: scrape_novels.py config set obsidian_vault /path/to/vault")
+            print("Run: scraper novels config set obsidian_vault /path/to/vault")
             return
 
         obsidian_path = Path(obsidian_path).expanduser()
