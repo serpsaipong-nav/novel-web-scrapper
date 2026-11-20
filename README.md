@@ -194,7 +194,7 @@ Done in 184s — logged to data/logs/sync.log
 | File | Contents |
 |------|----------|
 | `data/logs/sync.log` | Timestamped summary + full pipeline output |
-| `data/logs/sync_launchd.log` | stdout/stderr from scheduled runs |
+| `~/Library/Logs/novel-web-scraper/sync_launchd.log` | stdout/stderr from scheduled runs |
 
 ### Discord notifications (optional)
 

@@ -17,9 +17,9 @@
         <integer>0</integer>
     </dict>
     <key>StandardOutPath</key>
-    <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/data/logs/sync_launchd.log</string>
+    <string>/Users/serpsaipong/Library/Logs/novel-web-scraper/sync_launchd.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/serpsaipong/Documents/00-inboxes/novel-web-scrapper/data/logs/sync_launchd.log</string>
+    <string>/Users/serpsaipong/Library/Logs/novel-web-scraper/sync_launchd.log</string>
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>

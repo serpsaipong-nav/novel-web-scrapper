@@ -329,7 +329,7 @@ launchctl load ~/Library/LaunchAgents/com.scraper.sync.plist
 | File | Contents |
 |------|----------|
 | `data/logs/sync.log` | Timestamped summary + full pipeline output |
-| `data/logs/sync_launchd.log` | launchd stdout/stderr |
+| `~/Library/Logs/novel-web-scraper/sync_launchd.log` | launchd stdout/stderr |
 
 ### Troubleshooting
 ```bash
