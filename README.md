@@ -297,7 +297,7 @@ launchd/            # macOS schedule (com.scraper.sync.plist, 2 AM daily)
 docs/               # diagrams
 data/db/            # DuckDB files (only novels.db is tracked in git)
 data/staging/       # downloaded notes before they are copied to the vault (gitignored, can be GBs)
-data/logs/          # sync.log, sync_launchd.log (gitignored)
+data/logs/          # sync.log (gitignored); launchd log is in ~/Library/Logs/novel-web-scraper/
 config.toml         # defaults (committed); config.local.toml = machine overrides (gitignored)
 ```
 
