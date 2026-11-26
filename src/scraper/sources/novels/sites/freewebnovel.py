@@ -46,16 +46,21 @@ class FreeWebNovelScraper(NovelScraper):
                     soup = BeautifulSoup(response.content, 'html.parser')
 
                     title = "Chapter"
-                    elem = soup.select_one('h1.tit, .chapter-title, h1')
+                    elem = (soup.select_one('span.chapter, .chapter-title')
+                            or soup.select_one('h1.tit, h1'))
                     if elem:
                         title = elem.get_text(strip=True)
 
                     parts = []
-                    for p in soup.find_all('p'):
+                    # Only the article body; the page also has <p> tags for comment rules etc.
+                    # Short lines are story there; on the whole page they are navigation.
+                    article = soup.select_one('#article')
+                    min_length = 0 if article else 15
+                    for p in (article or soup).find_all('p'):
                         text = p.get_text(strip=True)
-                        if len(text) > 15:
+                        if len(text) > min_length:
                             skip = ['prev chapter', 'next chapter', 'freewebnovel.com',
-                                    'report chapter', 'tap the screen', 'log in']
+                                    'report chapter', 'tap the screen', 'log in', 'likeloading']
                             if not any(s in text.lower() for s in skip):
                                 parts.append(text)
 

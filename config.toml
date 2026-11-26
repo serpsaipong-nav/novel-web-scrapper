@@ -27,8 +27,9 @@ max_retries = 3
 requests_per_second = 1.2
 
 # Sites to skip entirely; their novels are reported as "paused", not failed. Remove a site to resume it.
-# freewebnovel.com / novelbin.com have blocked automated clients since ~2026-11-15 (Cloudflare).
-paused_sites = ["freewebnovel.com", "novelbin.com"]
+# Both blocked automated clients from ~2026-11-15. freewebnovel.com loaded again on 2026-11-26;
+# novelbin.com still returns HTTP 503.
+paused_sites = ["novelbin.com"]
 
 # Per-site overrides
 # [scraper.sites."freewebnovel.com"]

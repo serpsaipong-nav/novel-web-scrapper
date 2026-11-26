@@ -87,9 +87,11 @@ class LightNovelTranslationsScraper(NovelScraper):
                             paragraphs = elem.find_all('p')
                             if paragraphs:
                                 parts = []
+                                # .text_story holds only the story, so short lines belong to it
+                                min_length = 0 if selector == ".text_story" else 15
                                 for p in paragraphs:
                                     text = p.get_text(strip=True)
-                                    if len(text) > 15:
+                                    if len(text) > min_length:
                                         skip = ['prev chapter', 'next chapter', 'translator:',
                                                 'editor:', 'patreon', 'kofi', 'adsbygoogle',
                                                 'bookmark', 'comment', 'report', 'login']
