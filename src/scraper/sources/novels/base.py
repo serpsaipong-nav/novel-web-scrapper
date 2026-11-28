@@ -7,6 +7,7 @@ import unicodedata
 from urllib.parse import urlparse
 from pathlib import Path
 import cloudscraper
+from scraper.core.progress import say
 from scraper.sources.novels.config import Config
 
 
@@ -76,7 +77,7 @@ class NovelScraper:
             limiter.wait()
             response = send(method, url, *args, **kwargs)
             if response.status_code in (429, 503):
-                print(f"  rate limited by {host} (HTTP {response.status_code}), slowing down for {RateLimiter.BACKOFF_SECONDS}s")
+                say(f"  rate limited by {host} (HTTP {response.status_code}), slowing down for {RateLimiter.BACKOFF_SECONDS}s")
                 limiter.penalize()
             return response
 

@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
 from scraper.paths import resolve_path, stored_path
+from scraper.core.progress import progress, report, say
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from scraper.sources.medium.config import Config
@@ -31,9 +32,9 @@ class MediumManager:
         """Setup graceful shutdown on Ctrl+C"""
         def handler(signum, frame):
             if self._shutdown:
-                print("\nForce quit.")
+                say("\nForce quit.")
                 sys.exit(1)
-            print("\nShutting down gracefully (press Ctrl+C again to force)...")
+            say("\nShutting down gracefully (press Ctrl+C again to force)...")
             self._shutdown = True
         signal.signal(signal.SIGINT, handler)
 
@@ -145,13 +146,14 @@ class MediumManager:
         failed = 0
         fetched_from_web = 0
 
+        bar = progress(len(posts), "Scraping", "post")
         for i, post in enumerate(posts):
             if self._shutdown:
-                print("\nStopping due to shutdown request.")
+                say("\nStopping due to shutdown request.")
                 break
 
             slug = post['slug']
-            print(f"[{i+1}/{len(posts)}] {slug}...", end=" ", flush=True)
+            prefix = f"[{i+1}/{len(posts)}] {slug}..."
 
             # Get full post data (with content_html) if we don't have it
             with self.db:
@@ -196,16 +198,18 @@ class MediumManager:
                         downloaded_at=datetime.now(),
                     )
 
-                print(f"OK ({word_count} words)")
+                report(bar, f"{prefix} OK ({word_count} words)")
                 successful += 1
             else:
                 with self.db:
                     self.db.update_post(slug, status='failed')
-                print("FAILED (no content)")
+                report(bar, f"{prefix} FAILED (no content)", ok=False)
                 failed += 1
 
             if i < len(posts) - 1 and not self._shutdown:
                 time.sleep(self.config.delay)
+
+        bar.close()
 
         # Log sync
         with self.db:
@@ -233,7 +237,6 @@ class MediumManager:
         successful = 0
         failed = 0
         counter_lock = threading.Lock()
-        progress_lock = threading.Lock()
         completed = 0
 
         # Pre-fetch full post data (including content_html) on main thread
@@ -282,8 +285,7 @@ class MediumManager:
                 word_count = len(content.split())
                 char_count = len(content)
 
-                with progress_lock:
-                    print(f"[{idx}/{len(posts)}] {slug}... OK ({word_count} words)")
+                report(bar, f"[{idx}/{len(posts)}] {slug}... OK ({word_count} words)")
 
                 time.sleep(delay)
                 return {
@@ -295,8 +297,7 @@ class MediumManager:
                     'fetched_html': fetched_html,
                 }
             else:
-                with progress_lock:
-                    print(f"[{idx}/{len(posts)}] {slug}... FAILED (no content)")
+                report(bar, f"[{idx}/{len(posts)}] {slug}... FAILED (no content)", ok=False)
 
                 time.sleep(delay)
                 return {
@@ -304,6 +305,7 @@ class MediumManager:
                     'success': False,
                 }
 
+        bar = progress(len(posts), "Scraping", "post")
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = {}
             for post in posts:
@@ -341,6 +343,8 @@ class MediumManager:
                     with self.db:
                         self.db.update_post(outcome['slug'], status='failed')
                     failed += 1
+
+        bar.close()
 
         # Log sync
         with self.db:

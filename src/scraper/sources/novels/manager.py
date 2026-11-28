@@ -4,6 +4,7 @@ import shutil
 import threading
 from urllib.parse import urlparse
 from pathlib import Path
+from scraper.core.progress import progress, report, say
 from scraper.paths import resolve_path, stored_path
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -160,17 +161,20 @@ class NovelManager:
         results = []
         results_lock = threading.Lock()
 
+        bar = progress(len(novels), "Checking novels", "novel")
+
         def sync_site(site_novels):
             for novel in site_novels:
                 try:
                     outcome = self._sync_single_novel(novel, parallel)
                 except Exception as e:
-                    print(f"Error syncing {novel['name']}: {e}")
+                    say(f"Error syncing {novel['name']}: {e}")
                     outcome = 'error'
                 with results_lock:
                     results.append((novel['name'], outcome))
+                    bar.update(1)
 
-        with ThreadPoolExecutor(max_workers=len(by_site) or 1) as executor:
+        with bar, ThreadPoolExecutor(max_workers=len(by_site) or 1) as executor:
             list(executor.map(sync_site, by_site.values()))
 
         with self.db:
@@ -205,21 +209,17 @@ class NovelManager:
     def _sync_single_novel(self, novel, parallel=True):
         """Sync a single novel. Returns its outcome: synced, partial, no_new, fetch_failed, skipped or paused."""
         if self.config.is_paused(novel['url']):
-            print(f"Paused (site in paused_sites): {novel['name']}")
+            say(f"Paused (site in paused_sites): {novel['name']}")
             return 'paused'
         scraper, _ = get_scraper_for_url(novel['url'], self.config)
         if not scraper:
-            print(f"Error: No scraper for {novel['name']}")
+            say(f"Error: No scraper for {novel['name']}")
             return 'skipped'
-
-        print(f"\n{'='*60}")
-        print(f"Syncing: {novel['name']}")
-        print(f"{'='*60}")
 
         # Get chapter list
         chapters = scraper.get_chapter_list(novel['slug'])
         if not chapters:
-            print("Failed to fetch chapter list")
+            say(f"{novel['name']}: failed to fetch chapter list")
             return 'fetch_failed'
 
         # Find chapters not downloaded yet (including gaps left by earlier failures)
@@ -231,10 +231,10 @@ class NovelManager:
         new_chapters = [c for c in chapters if c['num'] not in have and c['num'] >= floor]
 
         if not new_chapters:
-            print("No new chapters")
+            say(f"{novel['name']}: no new chapters")
             return 'no_new'
 
-        print(f"Found {len(new_chapters)} new chapters ({new_chapters[0]['num']} to {new_chapters[-1]['num']})")
+        say(f"Found {len(new_chapters)} new chapters ({new_chapters[0]['num']} to {new_chapters[-1]['num']}): {novel['name']}")
 
         # Download
         if parallel and len(new_chapters) > 1:
@@ -258,7 +258,7 @@ class NovelManager:
             self.db.add_sync_log(novel['id'], latest_available, len(new_chapters),
                                  successful, status)
 
-        print(f"\nComplete: {successful} downloaded, {failed} failed")
+        say(f"{novel['name']}: complete, {successful} downloaded, {failed} failed")
         return 'partial' if failed else 'synced'
 
     DB_BATCH = 50
@@ -288,7 +288,7 @@ class NovelManager:
         """Download chapters in parallel; request pacing comes from the per-site RateLimiter"""
         max_workers = self.config.max_workers
         rps = self.config.requests_per_second(urlparse(chapters[0]['url']).netloc)
-        print(f"Downloading with {max_workers} workers ({rps} req/s)")
+        say(f"{novel['name']}: downloading with {max_workers} workers ({rps} req/s)")
 
         downloaded, failed, pending = [], 0, []
         seen, seen_lock = {}, threading.Lock()
@@ -300,13 +300,14 @@ class NovelManager:
                     reason = self._looks_like_placeholder(content, seen)
                     seen.setdefault(re.sub(r'\W+', '', content)[:400], chapter['num'])
                 if reason:
-                    print(f"  Chapter {chapter['num']} rejected: {reason}")
+                    say(f"  {novel['name']}: chapter {chapter['num']} rejected: {reason}")
                     return chapter['num'], False, None, None, None
                 filepath, char_count = scraper.save_chapter(novel['name'], chapter['num'], title, content)
                 return chapter['num'], True, title, filepath, char_count
             return chapter['num'], False, None, None, None
 
-        with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        with progress(len(chapters), novel['name'], "ch", leave=False) as bar, \
+                ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = [executor.submit(download_chapter, ch) for ch in chapters]
 
             for i, future in enumerate(as_completed(futures)):
@@ -315,10 +316,10 @@ class NovelManager:
                 if success:
                     pending.append((chapter_num, title, filepath, char_count))
                     downloaded.append(chapter_num)
-                    print(f"[{i+1}/{len(chapters)}] Chapter {chapter_num}: OK ({char_count} chars)")
+                    report(bar, f"[{i+1}/{len(chapters)}] Chapter {chapter_num}: OK ({char_count} chars)")
                 else:
                     failed += 1
-                    print(f"[{i+1}/{len(chapters)}] Chapter {chapter_num}: FAILED")
+                    report(bar, f"[{i+1}/{len(chapters)}] Chapter {chapter_num}: FAILED ({novel['name']})", ok=False)
 
                 if len(pending) >= self.DB_BATCH:
                     self._flush_chapters(novel, pending)
@@ -332,27 +333,29 @@ class NovelManager:
         downloaded = []
         failed = 0
 
+        bar = progress(len(chapters), novel['name'], "ch", leave=False)
         for i, chapter in enumerate(chapters):
-            print(f"[{i+1}/{len(chapters)}] Chapter {chapter['num']}...", end=" ", flush=True)
+            prefix = f"[{i+1}/{len(chapters)}] Chapter {chapter['num']}..."
 
             title, content = scraper.scrape_chapter_by_url(chapter['url'])
             reason = self._looks_like_placeholder(content, seen) if content else None
             if content:
                 seen.setdefault(re.sub(r'\W+', '', content)[:400], chapter['num'])
             if reason:
-                print(f"rejected: {reason}")
+                say(f"  {novel['name']}: chapter {chapter['num']} rejected: {reason}")
                 content = None
 
             if content:
                 filepath, char_count = scraper.save_chapter(novel['name'], chapter['num'], title, content)
                 with self.db:
                     self.db.add_chapter(novel['id'], chapter['num'], title, stored_path(filepath), char_count)
-                print(f"OK ({char_count} chars)")
+                report(bar, f"{prefix} OK ({char_count} chars)")
                 downloaded.append(chapter['num'])
             else:
-                print("FAILED")
+                report(bar, f"{prefix} FAILED ({novel['name']})", ok=False)
                 failed += 1
 
+        bar.close()
         return downloaded, failed
 
     def move_to_obsidian(self, name=None, all_novels=False):

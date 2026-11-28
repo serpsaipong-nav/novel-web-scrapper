@@ -8,6 +8,7 @@ from pathlib import Path
 from scraper.core.db import connect as connect_db
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault, safe_filename
 from scraper.paths import resolve_path, stored_path
+from scraper.core.progress import progress, report, say
 from datetime import datetime
 from urllib.parse import urlparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -45,9 +46,9 @@ class RaindropManager:
         """Setup graceful shutdown on Ctrl+C"""
         def handler(signum, frame):
             if self._shutdown:
-                print("\nForce quit.")
+                say("\nForce quit.")
                 sys.exit(1)
-            print("\nShutting down gracefully (press Ctrl+C again to force)...")
+            say("\nShutting down gracefully (press Ctrl+C again to force)...")
             self._shutdown = True
         signal.signal(signal.SIGINT, handler)
 
@@ -232,13 +233,14 @@ class RaindropManager:
         successful = 0
         failed = 0
 
+        bar = progress(len(bookmarks), "Scraping", "bookmark")
         for i, bm in enumerate(bookmarks):
             if self._shutdown:
-                print("\nStopping due to shutdown request.")
+                say("\nStopping due to shutdown request.")
                 break
 
             title_display = (bm.get('title') or bm['url'])[:60]
-            print(f"[{i+1}/{len(bookmarks)}] {title_display}...", end=" ", flush=True)
+            prefix = f"[{i+1}/{len(bookmarks)}] {title_display}..."
 
             if HAS_YOUTUBE_TRANSCRIPT and scraper.is_youtube_url(bm['url']):
                 result = scraper.fetch_youtube_content(
@@ -267,7 +269,7 @@ class RaindropManager:
                         downloaded_at=datetime.now(),
                     )
 
-                print(f"OK ({word_count} words)")
+                report(bar, f"{prefix} OK ({word_count} words)")
                 successful += 1
             else:
                 error_reason = result.get('reason', 'unknown') if result else 'unknown'
@@ -281,11 +283,13 @@ class RaindropManager:
                         error_detail=error_detail,
                         error_html=error_html,
                     )
-                print(f"FAILED ({error_reason})")
+                report(bar, f"{prefix} FAILED ({error_reason})", ok=False)
                 failed += 1
 
             if i < len(bookmarks) - 1 and not self._shutdown:
                 time.sleep(self.config.delay)
+
+        bar.close()
 
         with self.db:
             status = 'success' if failed == 0 else 'partial'
@@ -305,7 +309,6 @@ class RaindropManager:
         successful = 0
         failed = 0
         counter_lock = threading.Lock()
-        progress_lock = threading.Lock()
         completed = 0
 
         def _fetch_bookmark(bm):
@@ -334,8 +337,7 @@ class RaindropManager:
                 word_count = len(result['content'].split())
                 char_count = len(result['content'])
 
-                with progress_lock:
-                    print(f"[{idx}/{len(bookmarks)}] {title_display}... OK ({word_count} words)")
+                report(bar, f"[{idx}/{len(bookmarks)}] {title_display}... OK ({word_count} words)")
 
                 time.sleep(delay)
                 return {
@@ -349,8 +351,7 @@ class RaindropManager:
                 }
             else:
                 error_reason = result.get('reason', 'unknown') if result else 'unknown'
-                with progress_lock:
-                    print(f"[{idx}/{len(bookmarks)}] {title_display}... FAILED ({error_reason})")
+                report(bar, f"[{idx}/{len(bookmarks)}] {title_display}... FAILED ({error_reason})", ok=False)
 
                 time.sleep(delay)
                 return {
@@ -361,6 +362,7 @@ class RaindropManager:
                     'error_html': result.get('html', '') if result else '',
                 }
 
+        bar = progress(len(bookmarks), "Scraping", "bookmark")
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = {}
             for bm in bookmarks:
@@ -402,6 +404,8 @@ class RaindropManager:
                             error_html=outcome.get('error_html', ''),
                         )
                     failed += 1
+
+        bar.close()
 
         with self.db:
             status = 'success' if failed == 0 else 'partial'

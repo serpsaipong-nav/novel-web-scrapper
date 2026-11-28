@@ -7,6 +7,7 @@ import threading
 from pathlib import Path
 from scraper.core.obsidian import KEPT_EXISTING, copy_into_vault, kept_note, require_vault
 from scraper.paths import resolve_path, stored_path
+from scraper.core.progress import progress, report, say
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from scraper.sources.docs.config import Config
@@ -37,9 +38,9 @@ class DocsManager:
         """Setup graceful shutdown on Ctrl+C"""
         def handler(signum, frame):
             if self._shutdown:
-                print("\nForce quit.")
+                say("\nForce quit.")
                 sys.exit(1)
-            print("\nShutting down gracefully (press Ctrl+C again to force)...")
+            say("\nShutting down gracefully (press Ctrl+C again to force)...")
             self._shutdown = True
         signal.signal(signal.SIGINT, handler)
 
@@ -111,13 +112,14 @@ class DocsManager:
         successful = 0
         failed = 0
 
+        bar = progress(len(pages), "Scraping", "page")
         for i, page in enumerate(pages):
             if self._shutdown:
-                print("\nStopping due to shutdown request.")
+                say("\nStopping due to shutdown request.")
                 break
 
             title_display = (page.get('title') or page['slug'])[:60]
-            print(f"[{i+1}/{len(pages)}] {title_display}...", end=" ", flush=True)
+            prefix = f"[{i+1}/{len(pages)}] {title_display}..."
 
             result = scraper.fetch_page_content(
                 page['url'], page['slug'], retries=self.config.max_retries
@@ -139,7 +141,7 @@ class DocsManager:
                     downloaded_at=datetime.now(),
                 )
 
-                print(f"OK ({word_count} words)")
+                report(bar, f"{prefix} OK ({word_count} words)")
                 successful += 1
             else:
                 error_reason = result.get('reason', 'unknown') if result else 'unknown'
@@ -150,11 +152,13 @@ class DocsManager:
                     error_reason=error_reason,
                     error_detail=error_detail,
                 )
-                print(f"FAILED ({error_reason})")
+                report(bar, f"{prefix} FAILED ({error_reason})", ok=False)
                 failed += 1
 
             if i < len(pages) - 1 and not self._shutdown:
                 time.sleep(self.config.delay)
+
+        bar.close()
 
         self.db.add_sync_log(site_key, 0, 0, successful, failed,
                              'success' if failed == 0 else 'partial')
@@ -172,7 +176,6 @@ class DocsManager:
         successful = 0
         failed = 0
         counter_lock = threading.Lock()
-        progress_lock = threading.Lock()
         completed = 0
 
         def _fetch_page(page):
@@ -196,8 +199,7 @@ class DocsManager:
                 word_count = len(result['content'].split())
                 char_count = len(result['content'])
 
-                with progress_lock:
-                    print(f"[{idx}/{len(pages)}] {title_display}... OK ({word_count} words)")
+                report(bar, f"[{idx}/{len(pages)}] {title_display}... OK ({word_count} words)")
 
                 time.sleep(delay)
                 return {
@@ -212,8 +214,7 @@ class DocsManager:
                 }
             else:
                 error_reason = result.get('reason', 'unknown') if result else 'unknown'
-                with progress_lock:
-                    print(f"[{idx}/{len(pages)}] {title_display}... FAILED ({error_reason})")
+                report(bar, f"[{idx}/{len(pages)}] {title_display}... FAILED ({error_reason})", ok=False)
 
                 time.sleep(delay)
                 return {
@@ -224,6 +225,7 @@ class DocsManager:
                     'error_detail': result.get('detail', '') if result else '',
                 }
 
+        bar = progress(len(pages), "Scraping", "page")
         with ThreadPoolExecutor(max_workers=max_workers) as executor:
             futures = {}
             for page in pages:
@@ -261,6 +263,8 @@ class DocsManager:
                         error_detail=outcome.get('error_detail', ''),
                     )
                     failed += 1
+
+        bar.close()
 
         self.db.add_sync_log(site_key, 0, 0, successful, failed,
                              'success' if failed == 0 else 'partial')
